@@ -73,12 +73,23 @@ export const liabilitySchema = z.object({
 });
 export type LiabilityInput = z.infer<typeof liabilitySchema>;
 
-/** "1,250,000" or "1250000.50" → number. Returns NaN if it isn't a number. */
+/**
+ * Texto → número. Acepta el formato de la app ("1,250,000.50") y el de los portales
+ * colombianos ("1.250.000,50"). NaN si no es un número.
+ */
 export function parseMoney(s: string) {
   const t = s.replace(/[\s$]/g, "");
   if (!t) return NaN;
-  // Commas separate thousands and the dot marks decimals. Several dots are treated as thousands separators.
-  const noCommas = t.replace(/,/g, "");
-  const normalized = (noCommas.match(/\./g) ?? []).length > 1 ? noCommas.replace(/\./g, "") : noCommas;
-  return /^\d+(\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
+  const dot = t.lastIndexOf(".");
+  const comma = t.lastIndexOf(",");
+  // Con los dos separadores, el último marca los decimales. Con uno solo, es de miles si se
+  // repite o si lo siguen exactamente tres dígitos ("250.000"); si no, marca los decimales.
+  let decimal = "";
+  if (dot >= 0 && comma >= 0) decimal = dot > comma ? "." : ",";
+  else if (dot >= 0 || comma >= 0) {
+    const sep = dot >= 0 ? "." : ",";
+    if (t.split(sep).length === 2 && !/^[1-9]\d{0,2}[.,]\d{3}$/.test(t)) decimal = sep;
+  }
+  const normalized = decimal === "," ? t.replace(/\./g, "").replace(",", ".") : decimal === "." ? t.replace(/,/g, "") : t.replace(/[.,]/g, "");
+  return /^\d+(\.\d*)?$/.test(normalized) ? Number(normalized) : NaN;
 }

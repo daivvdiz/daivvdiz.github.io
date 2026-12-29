@@ -9,9 +9,11 @@ import { TxList } from "@/components/finance/tx-list";
 import { CategoryBars, MonthlyTrend } from "@/components/finance/summary";
 import { BudgetEditor, CategoryManager } from "@/components/finance/budget";
 import { AssetsList, LiabilitiesList, SavingsList } from "@/components/finance/wealth";
+import { PendingUpdates } from "@/components/finance/periodic-shared";
 import { getUser } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/profile/get";
 import { getFinanceData } from "@/lib/finance/queries";
+import { getLastUpdates } from "@/lib/finance/periodic-queries";
 import { addMonths } from "@/lib/dates";
 import { formatDay, formatMoney, todayISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -50,7 +52,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
   const thisMonth = today.slice(0, 7) + "-01";
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") && sp.month! >= "1990-01" && sp.month! <= "2100-12" ? `${sp.month}-01` : thisMonth;
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "summary";
-  const data = await getFinanceData(supabase, month);
+  const [data, lastUpdates] = await Promise.all([getFinanceData(supabase, month), getLastUpdates(supabase)]);
 
   const href = (p: { tab?: Tab; month?: string }) => {
     const q = new URLSearchParams();
@@ -96,6 +98,8 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
         description="Income, expenses, budget, savings and net worth in Colombian pesos."
         actions={<NewTxButton today={today} refs={refs} />}
       />
+
+      {lastUpdates && <PendingUpdates last={lastUpdates} today={today} />}
 
       <nav aria-label="Finance sections" className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex w-max gap-1 rounded-md border border-border p-0.5">

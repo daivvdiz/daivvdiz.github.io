@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronsLeft, ChevronsRight, LogOut, Menu, X } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Menu, X } from "lucide-react";
 import { MODULES } from "@/lib/modules";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,8 @@ export function AppSidebar({ name, email }: Props) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Menús desplegados o plegados a mano; si no, se despliega el de la sección actual.
+  const [groups, setGroups] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     try {
@@ -41,22 +43,55 @@ export function AppSidebar({ name, email }: Props) {
         const active = pathname === m.href || pathname.startsWith(m.href + "/");
         const Icon = m.icon;
         const compact = collapsed && !isMobile;
+        const expanded = !!m.children && (compact ? active : groups[m.href] ?? active);
         return (
-          <Link
-            key={m.href}
-            href={m.href}
-            aria-current={active ? "page" : undefined}
-            title={compact ? m.label : undefined}
-            className={cn(
-              "group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
-              active ? "bg-accent-soft text-foreground" : "text-muted hover:bg-card hover:text-foreground",
-              compact && "justify-center px-0",
+          <div key={m.href}>
+            <div className="relative">
+              <Link
+                href={m.href}
+                aria-current={active ? "page" : undefined}
+                title={compact ? m.label : undefined}
+                className={cn(
+                  "group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
+                  active ? "bg-accent-soft text-foreground" : "text-muted hover:bg-card hover:text-foreground",
+                  compact && "justify-center px-0",
+                  m.children && !compact && "pr-10",
+                )}
+              >
+                {active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-accent" aria-hidden />}
+                <Icon className={cn("size-4 shrink-0", active && "text-accent")} aria-hidden />
+                {!compact && <span className="truncate">{m.label}</span>}
+              </Link>
+              {m.children && !compact && (
+                <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${m.label}`}
+                  onClick={() => setGroups((g) => ({ ...g, [m.href]: !expanded }))}
+                  className="absolute right-0 top-0 flex h-9 w-9 items-center justify-center rounded-md text-muted hover:text-foreground">
+                  <ChevronDown className={cn("size-4 transition-transform", !expanded && "-rotate-90")} aria-hidden />
+                </button>
+              )}
+            </div>
+            {expanded && (
+              <ul className={cn("mt-0.5 space-y-0.5", !compact && "ml-[1.125rem] border-l border-border pl-2")}>
+                {m.children!.map((c) => {
+                  const on = pathname === c.href;
+                  const ChildIcon = c.icon;
+                  return (
+                    <li key={c.href}>
+                      <Link href={c.href} aria-current={on ? "page" : undefined} title={compact ? c.label : undefined}
+                        className={cn("flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors",
+                          on ? "text-foreground" : "text-muted hover:bg-card hover:text-foreground", compact && "justify-center px-0")}>
+                        {compact ? <ChildIcon className={cn("size-3.5", on && "text-accent")} aria-hidden /> : (
+                          <><span className={cn("min-w-0 flex-1 truncate", on && "font-medium")}>{c.label}</span>
+                            {c.hint && <span className="text-[11px] text-muted">{c.hint}</span>}</>
+                        )}
+                        {compact && <span className="sr-only">{c.label}</span>}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
-          >
-            {active && <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-accent" aria-hidden />}
-            <Icon className={cn("size-4 shrink-0", active && "text-accent")} aria-hidden />
-            {!compact && <span className="truncate">{m.label}</span>}
-          </Link>
+          </div>
         );
       })}
     </nav>
