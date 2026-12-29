@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Trip } from "./schema";
 
 const COLUMNS = "id, trip_date, store, notes, created_at, market_items(id, quantity, unit_price, position, product:market_products(id, name))";
-export const isMissing = (code?: string) => code === "42P01" || code === "PGRST205" || code === "PGRST202" || code === "42883";
+export const isMissing = (code?: string) => code === "42P01" || code === "PGRST200" || code === "PGRST205" || code === "PGRST202" || code === "42883";
 
 type Row = {
   id: string; trip_date: string; store: string | null; notes: string | null; created_at: string;
