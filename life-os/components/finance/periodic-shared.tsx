@@ -31,12 +31,12 @@ export function LoadError() {
   );
 }
 
-export function MigrationNotice() {
+export function MigrationNotice({ file = "20261229000100_fund_severance.sql" }: { file?: string }) {
   return (
     <Card className="border-warning/40 p-5 text-sm">
       <p className="font-medium">One step is missing in Supabase</p>
       <p className="mt-1 text-muted">
-        To save this information, run the migration <code className="break-all text-xs">supabase/migrations/20261229000100_fund_severance.sql</code> once
+        To save this information, run the migration <code className="break-all text-xs">supabase/migrations/{file}</code> once
         in Supabase → SQL Editor. It only creates new tables; it doesn&apos;t change your data.
       </p>
     </Card>

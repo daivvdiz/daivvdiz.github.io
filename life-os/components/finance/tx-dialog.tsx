@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { useResetOnOpen } from "@/lib/use-reset-on-open";
 import { PAYMENT_METHODS, TX_TYPES, txSchema, type TxInput } from "@/lib/finance/schema";
 import { deleteTransaction, saveTransaction } from "@/lib/finance/actions";
+import { txKey, type DictionaryEntry } from "@/lib/finance/dictionary";
 import type { Category, Liability, SavingsGoal, Tx } from "@/lib/finance/queries";
 import { MoneyInput } from "./money-input";
 
@@ -21,12 +22,13 @@ export interface TxRefs {
   categories: Category[];
   savings: Pick<SavingsGoal, "id" | "name">[];
   liabilities: Pick<Liability, "id" | "name">[];
+  dictionary: DictionaryEntry[];
 }
 
 export function TxDialog({
   open, onOpenChange, tx, preset, today, refs,
 }: { open: boolean; onOpenChange: (o: boolean) => void; tx?: Tx; preset?: Partial<TxInput>; today: string; refs: TxRefs }) {
-  const { register, handleSubmit, control, formState, watch, setValue, reset } = useForm<TxInput>({
+  const { register, handleSubmit, control, formState, watch, setValue, getValues, reset } = useForm<TxInput>({
     resolver: zodResolver(txSchema),
     values: tx
       ? {
@@ -41,7 +43,24 @@ export function TxDialog({
   });
   useResetOnOpen(open, () => reset());
   const type = watch("type");
+  const description = watch("description");
+  const picked = refs.dictionary.find((d) => d.type === type && d.description === description)?.id ?? "";
   const cats = refs.categories.filter((c) => c.kind === (type === "income" ? "income" : "expense"));
+
+  const fill = (e: DictionaryEntry) => {
+    setValue("type", e.type, { shouldDirty: true });
+    setValue("description", e.description, { shouldDirty: true, shouldValidate: true });
+    setValue("category_id", e.category_id ?? "");
+    setValue("payment_method", e.payment_method ?? "");
+  };
+  /** Al escribir una descripción guardada, completa solo los campos que sigan vacíos. */
+  const fillEmpty = () => {
+    const v = getValues();
+    const e = !tx && refs.dictionary.find((d) => d.type === v.type && txKey(d.description) === txKey(v.description));
+    if (!e) return;
+    if (!v.category_id && e.category_id) setValue("category_id", e.category_id);
+    if (!v.payment_method && e.payment_method) setValue("payment_method", e.payment_method);
+  };
 
   const onSubmit = handleSubmit(async (v) => {
     const r = await saveTransaction(v, tx?.id);
@@ -60,6 +79,23 @@ export function TxDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
+          {!tx && !preset && refs.dictionary.length > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="tx-dic">Fill from dictionary</Label>
+              <Select id="tx-dic" value={picked} onChange={(ev) => {
+                const e = refs.dictionary.find((d) => d.id === ev.target.value);
+                if (e) fill(e);
+              }}>
+                <option value="">Choose a saved transaction</option>
+                {(["income", "expense"] as const).map((k) => {
+                  const list = refs.dictionary.filter((d) => d.type === k);
+                  return list.length > 0 && (
+                    <optgroup key={k} label={TX_TYPES[k]}>{list.map((d) => <option key={d.id} value={d.id}>{d.description}</option>)}</optgroup>
+                  );
+                })}
+              </Select>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-1 rounded-md border border-border p-0.5" role="radiogroup" aria-label="Transaction type">
             {(Object.keys(TX_TYPES) as (keyof typeof TX_TYPES)[]).map((k) => (
               <button
@@ -93,7 +129,7 @@ export function TxDialog({
           <div className="space-y-1.5">
             <Label htmlFor="tx-desc">Description</Label>
             <Input id="tx-desc" maxLength={200} placeholder={type === "income" ? "E.g. November salary" : type === "transfer" ? "E.g. This month's savings" : "E.g. Groceries"}
-              aria-invalid={!!formState.errors.description} {...register("description")} />
+              aria-invalid={!!formState.errors.description} {...register("description", { onBlur: fillEmpty })} />
             <FieldError message={formState.errors.description?.message} />
           </div>
           {type === "transfer" ? (
@@ -109,7 +145,7 @@ export function TxDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="tx-cat">Category</Label>
-                <Select id="tx-cat" {...register("category_id")}>
+                <Select id="tx-cat" value={watch("category_id") ?? ""} onChange={(e) => setValue("category_id", e.target.value, { shouldDirty: true })}>
                   <option value="">Uncategorized</option>
                   {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>
