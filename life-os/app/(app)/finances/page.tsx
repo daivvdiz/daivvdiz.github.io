@@ -9,10 +9,12 @@ import { TxList } from "@/components/finance/tx-list";
 import { CategoryBars, MonthlyTrend } from "@/components/finance/summary";
 import { BudgetEditor, CategoryManager } from "@/components/finance/budget";
 import { AssetsList, LiabilitiesList, SavingsList } from "@/components/finance/wealth";
-import { PendingUpdates } from "@/components/finance/periodic-shared";
+import { DictionaryView } from "@/components/finance/dictionary";
+import { LoadError, MigrationNotice, PendingUpdates } from "@/components/finance/periodic-shared";
 import { getUser } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/profile/get";
 import { getFinanceData } from "@/lib/finance/queries";
+import { getDictionary, getDictionaryOverview } from "@/lib/finance/dictionary-queries";
 import { getLastUpdates } from "@/lib/finance/periodic-queries";
 import { addMonths } from "@/lib/dates";
 import { formatDay, formatMoney, todayISO } from "@/lib/format";
@@ -24,6 +26,7 @@ export const dynamic = "force-dynamic";
 const TABS = [
   { key: "summary", label: "Overview" },
   { key: "transactions", label: "Transactions" },
+  { key: "dictionary", label: "Dictionary" },
   { key: "budget", label: "Budget" },
   { key: "savings", label: "Savings" },
   { key: "networth", label: "Net worth & debts" },
@@ -52,7 +55,10 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
   const thisMonth = today.slice(0, 7) + "-01";
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") && sp.month! >= "1990-01" && sp.month! <= "2100-12" ? `${sp.month}-01` : thisMonth;
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "summary";
-  const [data, lastUpdates] = await Promise.all([getFinanceData(supabase, month), getLastUpdates(supabase)]);
+  const [data, lastUpdates, dictionary, overview] = await Promise.all([
+    getFinanceData(supabase, month), getLastUpdates(supabase), getDictionary(supabase),
+    tab === "dictionary" ? getDictionaryOverview(supabase) : null,
+  ]);
 
   const href = (p: { tab?: Tab; month?: string }) => {
     const q = new URLSearchParams();
@@ -68,6 +74,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
     categories: data.categories,
     savings: data.savings.map((s) => ({ id: s.id, name: s.name })),
     liabilities: data.liabilities.map((l) => ({ id: l.id, name: l.name })),
+    dictionary: dictionary.entries,
   };
   const sum = (type: string) => data.txs.filter((t) => t.type === type).reduce((a, t) => a + t.amount, 0);
   const count = (type: string) => data.txs.filter((t) => t.type === type).length;
@@ -165,6 +172,12 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
           <CardContent><TxList txs={data.txs} refs={refs} today={today} /></CardContent>
         </Card>
       )}
+
+      {overview && (dictionary.missing || overview.missing ? (
+        <MigrationNotice file="20261229000200_transaction_dictionary.sql" />
+      ) : dictionary.error || overview.error ? <LoadError /> : (
+        <DictionaryView entries={dictionary.entries} usage={overview.usage} groups={overview.groups} categories={data.categories} />
+      ))}
 
       {tab === "budget" && (
         <div className="space-y-5">

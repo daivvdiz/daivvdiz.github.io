@@ -6,7 +6,7 @@ const TABLES = [
   "profiles", "life_assessments", "daily_entries", "daily_gratitude", "daily_accomplishments", "journal_entries",
   "tags", "daily_entry_tags", "emotional_tags", "daily_entry_emotions", "stress_factors", "coping_strategies",
   "coping_strategy_logs", "goals", "milestones", "habits", "habit_logs", "goal_habits", "goal_daily_entries",
-  "financial_categories", "transactions", "budgets", "savings_goals", "assets", "liabilities",
+  "financial_categories", "transactions", "transaction_dictionary", "budgets", "savings_goals", "assets", "liabilities",
   "fund_statements", "fund_contributions", "fund_credits", "severance_balances",
   "career_positions", "career_applications", "application_interviews", "skills", "skill_levels", "projects",
   "project_skills", "learning_resources", "exercises", "workouts", "workout_exercises", "body_metrics",
