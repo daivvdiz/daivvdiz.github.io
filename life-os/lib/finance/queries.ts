@@ -2,13 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMonths } from "@/lib/dates";
 import { monthRange } from "@/lib/format";
+import { getFundDebts } from "./periodic-queries";
 import type { TxType } from "./schema";
 
 export interface Category { id: string; name: string; kind: "income" | "expense" }
 export interface Tx {
   id: string; type: TxType; description: string; amount: number; occurred_on: string;
   category_id: string | null; payment_method: string | null; notes: string | null;
-  savings_goal_id: string | null; liability_id: string | null; imported: boolean;
+  savings_goal_id: string | null; liability_id: string | null; fund_obligation: string | null; imported: boolean;
 }
 export interface SavingsGoal { id: string; name: string; target_amount: number; target_date: string | null; notes: string | null; saved: number; contributions: number }
 export interface Asset { id: string; name: string; kind: string | null; value: number; valued_on: string; notes: string | null }
@@ -20,11 +21,11 @@ export interface Liability {
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 
 /** Todo lo de Finanzas para un mes ("YYYY-MM-01"). Los totales de ahorro y deudas son de todo el historial. */
-export async function getFinanceData(supabase: SupabaseClient, month: string) {
+export async function getFinanceData(supabase: SupabaseClient, month: string, timeZone: string) {
   const { start, end } = monthRange(month);
   const trendStart = addMonths(month, -5);
 
-  const [cats, txs, trend, budgets, savings, assets, liabilities, linked] = await Promise.all([
+  const [cats, txs, trend, budgets, savings, assets, liabilities, linked, fund] = await Promise.all([
     supabase.from("financial_categories").select("id, name, kind").order("name"),
     supabase.from("transactions")
       .select("id, type, description, amount, occurred_on, category_id, payment_method, notes, savings_goal_id, liability_id, legacy_registro_id")
@@ -36,7 +37,9 @@ export async function getFinanceData(supabase: SupabaseClient, month: string) {
     supabase.from("assets").select("id, name, kind, value, valued_on, notes").order("value", { ascending: false }),
     supabase.from("liabilities").select("id, name, kind, original_amount, start_date, notes").order("created_at"),
     supabase.from("transactions").select("savings_goal_id, liability_id, amount, occurred_on").or("savings_goal_id.not.is.null,liability_id.not.is.null"),
+    getFundDebts(supabase, timeZone),
   ]);
+  const obligationOf = new Map(fund.payments.map((p) => [p.id, p.obligation]));
 
   const savedBy = new Map<string, { sum: number; n: number }>();
   const paidBy = new Map<string, { sum: number; n: number; last: string | null }>();
@@ -62,9 +65,10 @@ export async function getFinanceData(supabase: SupabaseClient, month: string) {
   }
 
   return {
-    error: cats.error ?? txs.error ?? linked.error,
+    error: cats.error ?? txs.error ?? linked.error ?? fund.error,
+    fund,
     categories: (cats.data ?? []) as Category[],
-    txs: (txs.data ?? []).map((t) => ({ ...t, amount: num(t.amount), imported: t.legacy_registro_id != null })) as Tx[],
+    txs: (txs.data ?? []).map((t) => ({ ...t, amount: num(t.amount), fund_obligation: obligationOf.get(t.id) ?? null, imported: t.legacy_registro_id != null })) as Tx[],
     trend: months.map((m) => ({ month: m, ...byMonth.get(m.slice(0, 7))! })),
     budgets: new Map((budgets.data ?? []).map((b) => [b.category_id as string, num(b.amount)])),
     savings: (savings.data ?? []).map((s) => ({

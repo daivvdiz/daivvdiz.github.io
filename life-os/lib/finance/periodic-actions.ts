@@ -12,6 +12,7 @@ const MISSING = "These tables haven't been created in Supabase yet. Run the 2026
 const issue = (e: z.ZodError) => ({ ok: false as const, error: e.issues[0]?.message ?? "Invalid data" });
 const done = (): Result => {
   revalidatePath("/finances", "layout");
+  revalidatePath("/overview");
   return { ok: true };
 };
 const fail = (code: string | undefined, msg: string, duplicate = msg): Result => ({

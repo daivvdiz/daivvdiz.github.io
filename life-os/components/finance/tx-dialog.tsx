@@ -17,6 +17,8 @@ import { deleteTransaction, saveTransaction } from "@/lib/finance/actions";
 import { deleteExpected, saveExpected } from "@/lib/finance/expected-actions";
 import { formatDay } from "@/lib/format";
 import { txKey, type DictionaryEntry } from "@/lib/finance/dictionary";
+import { creditLabel, obligationKey, type FundCreditRef } from "@/lib/finance/fund-debts";
+import { formatMoney } from "@/lib/format";
 import type { Category, Liability, SavingsGoal, Tx } from "@/lib/finance/queries";
 import { MoneyInput } from "./money-input";
 
@@ -25,6 +27,10 @@ export interface TxRefs {
   savings: Pick<SavingsGoal, "id" | "name">[];
   liabilities: Pick<Liability, "id" | "name">[];
   dictionary: DictionaryEntry[];
+  /** Créditos vigentes del fondo que tienen obligación (la llave con la que se asignan los pagos). */
+  credits: FundCreditRef[];
+  /** Descripción por obligación, también de los créditos que ya no están vigentes. */
+  creditNames: Record<string, string>;
 }
 
 /** Mes y año de una expectativa. El valor es el primer día del mes ("YYYY-MM-01"). */
@@ -55,11 +61,11 @@ export function TxDialog({
       ? {
           type: tx.type, description: tx.description, amount: tx.amount, occurred_on: tx.occurred_on,
           category_id: tx.category_id ?? "", payment_method: tx.payment_method ?? "", notes: tx.notes ?? "",
-          savings_goal_id: tx.savings_goal_id ?? "", liability_id: tx.liability_id ?? "",
+          savings_goal_id: tx.savings_goal_id ?? "", liability_id: tx.liability_id ?? "", fund_obligation: tx.fund_obligation ?? "",
         }
       : {
           type: "expense", description: "", amount: undefined as unknown as number, occurred_on: today, category_id: "",
-          payment_method: "", notes: "", savings_goal_id: "", liability_id: "", ...preset,
+          payment_method: "", notes: "", savings_goal_id: "", liability_id: "", fund_obligation: "", ...preset,
         },
   });
   useResetOnOpen(open, () => reset());
@@ -67,6 +73,17 @@ export function TxDialog({
   const description = watch("description");
   const picked = refs.dictionary.find((d) => d.type === type && d.description === description)?.id ?? "";
   const cats = refs.categories.filter((c) => c.kind === (type === "income" ? "income" : "expense"));
+
+  const obligation = watch("fund_obligation") ?? "";
+  const liability = watch("liability_id") ?? "";
+  const credit = refs.credits.find((c) => obligationKey(c.obligation) === obligationKey(obligation));
+  // Un movimiento antiguo puede pagar un crédito que ya no está en el último corte: se conserva como opción.
+  const credits: { obligation: string; description: string }[] = obligation && !credit
+    ? [...refs.credits, { obligation, description: refs.creditNames[obligationKey(obligation)] ?? "" }] : refs.credits;
+  const setDebt = (v: string) => {
+    setValue("liability_id", v.startsWith("debt:") ? v.slice(5) : "", { shouldDirty: true });
+    setValue("fund_obligation", v.startsWith("fund:") ? credits.find((c) => obligationKey(c.obligation) === v.slice(5))?.obligation ?? "" : "", { shouldDirty: true });
+  };
 
   const fill = (e: DictionaryEntry) => {
     setValue("type", e.type, { shouldDirty: true });
@@ -180,13 +197,26 @@ export function TxDialog({
               </div>
             </div>
           )}
-          {type === "expense" && refs.liabilities.length > 0 && (
+          {type === "expense" && (refs.liabilities.length > 0 || credits.length > 0) && (
             <div className="space-y-1.5">
               <Label htmlFor="tx-liab">Is it a debt payment? (optional)</Label>
-              <Select id="tx-liab" {...register("liability_id")}>
+              <Select id="tx-liab" value={obligation ? `fund:${obligationKey(obligation)}` : liability ? `debt:${liability}` : ""} onChange={(e) => setDebt(e.target.value)}>
                 <option value="">No</option>
-                {refs.liabilities.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                {credits.length > 0 && (
+                  <optgroup label="Employee fund (by obligation)">
+                    {credits.map((c) => <option key={c.obligation} value={`fund:${obligationKey(c.obligation)}`}>{creditLabel(c)}</option>)}
+                  </optgroup>
+                )}
+                {refs.liabilities.length > 0 && (
+                  <optgroup label="Other debts">{refs.liabilities.map((l) => <option key={l.id} value={`debt:${l.id}`}>{l.name}</option>)}</optgroup>
+                )}
               </Select>
+              {obligation && (
+                <p className="text-[11px] text-muted">
+                  Obligation <span className="font-medium text-foreground">{obligation}</span>
+                  {credit ? ` · balance ${formatMoney(credit.balance)}` : " · not in the latest employee fund month"}
+                </p>
+              )}
             </div>
           )}
           <div className="space-y-1.5">

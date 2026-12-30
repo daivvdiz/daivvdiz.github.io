@@ -2,6 +2,7 @@
 // Nunca rellena valores: un promedio sin registros es null y cada cifra dice con cuántos se calculó.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getFundDebts } from "@/lib/finance/periodic-queries";
 import { utcToZoned } from "@/lib/dates";
 import { fetchEvents } from "@/lib/calendar/queries";
 import { habitStats, type Habit, type HabitLog } from "@/lib/goals/habits";
@@ -134,8 +135,8 @@ export const dayPoints = (raw: Raw): DayPoint[] =>
   raw.days.map(({ date, mood, energy, stress, sleep_hours, sleep_quality }) => ({ date, mood, energy, stress, sleep_hours, sleep_quality }));
 
 /** Lo que no depende del periodo: patrimonio actual, metas, skills y salarios. */
-export async function getSnapshot(supabase: SupabaseClient) {
-  const [assets, liabilities, payments, goals, skills, positions, assessments, offers] = await Promise.all([
+export async function getSnapshot(supabase: SupabaseClient, timeZone: string) {
+  const [assets, liabilities, payments, goals, skills, positions, assessments, offers, fund] = await Promise.all([
     supabase.from("assets").select("value"),
     supabase.from("liabilities").select("id, original_amount"),
     supabase.from("transactions").select("liability_id, amount").not("liability_id", "is", null),
@@ -146,13 +147,15 @@ export async function getSnapshot(supabase: SupabaseClient) {
       .select("id, assessed_on, professional, financial, physical, emotional, social, intellectual, notes")
       .order("assessed_on", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("career_applications").select("id", { count: "exact", head: true }).eq("stage", "offer"),
+    getFundDebts(supabase, timeZone),
   ]);
   const paid = new Map<string, number>();
   for (const p of payments.data ?? []) paid.set(p.liability_id as string, (paid.get(p.liability_id as string) ?? 0) + Number(p.amount));
   const assetTotal = (assets.data ?? []).reduce((a, x) => a + Number(x.value), 0);
-  const debt = (liabilities.data ?? []).reduce((a, l) => a + Math.max(0, Number(l.original_amount) - (paid.get(l.id) ?? 0)), 0);
+  const debt = (liabilities.data ?? []).reduce((a, l) => a + Math.max(0, Number(l.original_amount) - (paid.get(l.id) ?? 0)), 0)
+    + fund.debts.reduce((a, d) => a + d.balance, 0);
   return {
-    netWorth: { assets: assetTotal, debt, value: assetTotal - debt, nAssets: assets.data?.length ?? 0, nLiabilities: liabilities.data?.length ?? 0 },
+    netWorth: { assets: assetTotal, debt, value: assetTotal - debt, nAssets: assets.data?.length ?? 0, nLiabilities: (liabilities.data?.length ?? 0) + fund.debts.length },
     goals: (goals.data ?? []) as { id: string; title: string; status: string; progress: number | null; category: string | null }[],
     skillNames: new Map((skills.data ?? []).map((s) => [s.id as string, s.name as string])),
     positions: (positions.data ?? []).map((p) => ({ ...p, monthly_salary: num(p.monthly_salary), imported: p.legacy_registro_id != null })),

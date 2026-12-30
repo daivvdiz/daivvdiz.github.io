@@ -41,7 +41,16 @@ export const statementSchema = z
     contributions: z.array(contributionSchema).max(50, "Maximum 50 lines"),
     credits: z.array(creditSchema).max(50, "Maximum 50 lines"),
   })
-  .refine((v) => v.contributions.length + v.credits.length > 0, { path: ["month"], message: "Add at least one contribution or credit" });
+  .refine((v) => v.contributions.length + v.credits.length > 0, { path: ["month"], message: "Add at least one contribution or credit" })
+  // La obligación es la llave con la que se asignan los pagos: no se puede repetir entre créditos.
+  .superRefine((v, ctx) => {
+    const seen = new Set<string>();
+    v.credits.forEach((c, i) => {
+      const key = c.obligation.toLowerCase();
+      if (key && seen.has(key)) ctx.addIssue({ code: "custom", path: ["credits", i, "obligation"], message: "Another credit already has this obligation" });
+      seen.add(key);
+    });
+  });
 
 // En el formulario los valores obligatorios empiezan vacíos (null) hasta que los escribes.
 type Draft<T, K extends keyof T> = Omit<T, K> & { [P in K]: T[P] | null };
@@ -51,7 +60,7 @@ export interface StatementInput { month: string; contributions: ContributionInpu
 
 export type Contribution = z.infer<typeof contributionSchema> & { id: string };
 export type Credit = z.infer<typeof creditSchema> & { id: string };
-export interface Statement { id: string; month: string; contributions: Contribution[]; credits: Credit[] }
+export interface Statement { id: string; month: string; saved_at: string; contributions: Contribution[]; credits: Credit[] }
 
 export const savingsTotal = (s: Statement) => s.contributions.reduce((a, c) => a + c.balance, 0);
 export const creditsTotal = (s: Statement) => s.credits.reduce((a, c) => a + c.payoff_balance, 0);

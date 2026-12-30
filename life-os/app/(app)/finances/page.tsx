@@ -9,6 +9,7 @@ import { TxList } from "@/components/finance/tx-list";
 import { CopyExpectedButton } from "@/components/finance/copy-expected";
 import { CategoryBars, MonthlyTrend } from "@/components/finance/summary";
 import { BudgetEditor, CategoryManager } from "@/components/finance/budget";
+import { FundDebtsList } from "@/components/finance/fund-debts";
 import { AssetsList, LiabilitiesList, SavingsList } from "@/components/finance/wealth";
 import { DictionaryView } from "@/components/finance/dictionary";
 import { LoadError, MigrationNotice, PendingUpdates } from "@/components/finance/periodic-shared";
@@ -19,6 +20,7 @@ import { versus } from "@/lib/finance/versus";
 import { getExpected } from "@/lib/finance/expected-queries";
 import { getDictionary, getDictionaryOverview } from "@/lib/finance/dictionary-queries";
 import { getLastUpdates } from "@/lib/finance/periodic-queries";
+import { obligationKey } from "@/lib/finance/fund-debts";
 import { addMonths } from "@/lib/dates";
 import { formatDay, formatMoney, todayISO } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -79,6 +81,10 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
     savings: data.savings.map((s) => ({ id: s.id, name: s.name })),
     liabilities: data.liabilities.map((l) => ({ id: l.id, name: l.name })),
     dictionary: dictionary.entries,
+    credits: data.fund.missing ? [] : data.fund.debts
+      .filter((d, i, all) => d.obligation && all.findIndex((x) => obligationKey(x.obligation) === obligationKey(d.obligation)) === i)
+      .map(({ obligation, description, balance }) => ({ obligation, description, balance })),
+    creditNames: data.fund.names,
   };
   const sum = (type: string) => data.txs.filter((t) => t.type === type).reduce((a, t) => a + t.amount, 0);
   const count = (type: string) => data.txs.filter((t) => t.type === type).length;
@@ -111,7 +117,9 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
     .sort((a, b) => b.amount - a.amount || b.expected - a.expected);
 
   const assetsTotal = data.assets.reduce((a, x) => a + x.value, 0);
-  const debtTotal = data.liabilities.reduce((a, l) => a + Math.max(0, l.original_amount - l.paid), 0);
+  const debtTotal = data.liabilities.reduce((a, l) => a + Math.max(0, l.original_amount - l.paid), 0)
+    + data.fund.debts.reduce((a, d) => a + d.balance, 0);
+  const debtCount = data.liabilities.length + data.fund.debts.length;
   const monthLabel = formatDay(month, "MMMM yyyy");
   const showMonth = tab === "summary" || tab === "expectations" || tab === "transactions" || tab === "budget";
 
@@ -180,8 +188,8 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
               </CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-3">
                 <div><p className="text-xs text-muted">Assets ({data.assets.length})</p><p className="text-lg font-semibold tabular-nums">{formatMoney(assetsTotal)}</p></div>
-                <div><p className="text-xs text-muted">Debts ({data.liabilities.length})</p><p className="text-lg font-semibold tabular-nums">{formatMoney(debtTotal)}</p></div>
-                <div><p className="text-xs text-muted">Net worth</p><p className="text-lg font-semibold tabular-nums">{data.assets.length || data.liabilities.length ? formatMoney(assetsTotal - debtTotal) : "—"}</p></div>
+                <div><p className="text-xs text-muted">Debts ({debtCount})</p><p className="text-lg font-semibold tabular-nums">{formatMoney(debtTotal)}</p></div>
+                <div><p className="text-xs text-muted">Net worth</p><p className="text-lg font-semibold tabular-nums">{data.assets.length || debtCount ? formatMoney(assetsTotal - debtTotal) : "—"}</p></div>
               </CardContent>
             </Card>
           </div>
@@ -244,8 +252,8 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
         <>
           <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Tile label="Assets" value={formatMoney(assetsTotal)} hint={plural(data.assets.length, "logged", "logged")} />
-            <Tile label="Debt balance" value={formatMoney(debtTotal)} hint={plural(data.liabilities.length, "logged", "logged")} />
-            <Tile label="Net worth" value={data.assets.length || data.liabilities.length ? formatMoney(assetsTotal - debtTotal) : "—"} hint="Using the values you logged" />
+            <Tile label="Debt balance" value={formatMoney(debtTotal)} hint={plural(debtCount, "logged", "logged")} />
+            <Tile label="Net worth" value={data.assets.length || debtCount ? formatMoney(assetsTotal - debtTotal) : "—"} hint="Using the values you logged" />
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
@@ -253,8 +261,12 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
               <CardContent><AssetsList assets={data.assets} today={today} /></CardContent>
             </Card>
             <Card>
-              <CardHeader><div><CardTitle>Debts</CardTitle><CardDescription>Includes the apartment imported from Segundo Cerebro.</CardDescription></div></CardHeader>
-              <CardContent><LiabilitiesList liabilities={data.liabilities} today={today} refs={refs} /></CardContent>
+              <CardHeader><div><CardTitle>Debts</CardTitle><CardDescription>Employee fund credits load automatically from the latest month you logged.</CardDescription></div></CardHeader>
+              <CardContent className="space-y-5">
+                {data.fund.missing && data.fund.debts.length > 0 && <MigrationNotice file="20261230000100_fund_payments.sql" />}
+                <FundDebtsList debts={data.fund.debts} canPay={!data.fund.missing} today={today} refs={refs} />
+                <LiabilitiesList liabilities={data.liabilities} today={today} refs={refs} />
+              </CardContent>
             </Card>
           </div>
         </>
