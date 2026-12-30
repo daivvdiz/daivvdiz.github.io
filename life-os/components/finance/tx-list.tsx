@@ -10,7 +10,9 @@ import { TX_TYPES } from "@/lib/finance/schema";
 import type { Tx } from "@/lib/finance/queries";
 import { TxDialog, type TxRefs } from "./tx-dialog";
 
-export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: string }) {
+/** `expected`: lista de expectativas del mes, sin día. */
+export function TxList({ txs, refs, today, expected = false }: { txs: Tx[]; refs: TxRefs; today: string; expected?: boolean }) {
+  const noun = expected ? "expectation" : "transaction";
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [cat, setCat] = useState("");
@@ -32,14 +34,17 @@ export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: s
   const totals = shown.reduce((a, t) => ({ ...a, [t.type]: a[t.type] + t.amount }), { income: 0, expense: 0, transfer: 0 });
 
   if (!txs.length)
-    return <EmptyState icon={Receipt} title="No transactions this month" description="Log income, expenses or contributions to your savings." />;
+    return (
+      <EmptyState icon={Receipt} title={`No ${noun}s this month`}
+        description={expected ? "Add the income, expenses and savings contributions you expect this month." : "Log income, expenses or contributions to your savings."} />
+    );
 
   return (
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_10rem_12rem]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input aria-label="Search transactions" placeholder="Search" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input aria-label={`Search ${noun}s`} placeholder="Search" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Select aria-label="Filter by type" value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">All types</option>
@@ -52,11 +57,11 @@ export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: s
         </Select>
       </div>
       <p className="text-xs text-muted tabular-nums">
-        {shown.length} {shown.length === 1 ? "transaction" : "transactions"} · Income {formatMoney(totals.income)} · Expenses {formatMoney(totals.expense)}
+        {shown.length} {shown.length === 1 ? noun : `${noun}s`} · Income {formatMoney(totals.income)} · Expenses {formatMoney(totals.expense)}
         {totals.transfer > 0 && ` · Savings ${formatMoney(totals.transfer)}`}
       </p>
       {shown.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted">No transactions match the filters.</p>
+        <p className="py-6 text-center text-sm text-muted">No {noun}s match the filters.</p>
       ) : (
         <ul className="divide-y divide-border rounded-md border border-border">
           {shown.map((t) => {
@@ -67,10 +72,12 @@ export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: s
             return (
               <li key={t.id}>
                 <button type="button" onClick={() => setEditing(t)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface">
-                  <div className="w-12 shrink-0 text-center text-[11px] leading-tight text-muted">
-                    <span className="block text-sm font-medium text-foreground tabular-nums">{formatDay(t.occurred_on, "d")}</span>
-                    {formatDay(t.occurred_on, "MMM")}
-                  </div>
+                  {!expected && (
+                    <div className="w-12 shrink-0 text-center text-[11px] leading-tight text-muted">
+                      <span className="block text-sm font-medium text-foreground tabular-nums">{formatDay(t.occurred_on, "d")}</span>
+                      {formatDay(t.occurred_on, "MMM")}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm">{t.description}</p>
                     <p className="truncate text-[11px] text-muted">
@@ -86,7 +93,7 @@ export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: s
           })}
         </ul>
       )}
-      <TxDialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} tx={editing ?? undefined} today={today} refs={refs} />
+      <TxDialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)} tx={editing ?? undefined} today={today} refs={refs} expected={expected} />
     </div>
   );
 }

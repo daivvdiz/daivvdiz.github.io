@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NewTxButton, type TxRefs } from "@/components/finance/tx-dialog";
 import { TxList } from "@/components/finance/tx-list";
+import { CopyExpectedButton } from "@/components/finance/copy-expected";
 import { CategoryBars, MonthlyTrend } from "@/components/finance/summary";
 import { BudgetEditor, CategoryManager } from "@/components/finance/budget";
 import { AssetsList, LiabilitiesList, SavingsList } from "@/components/finance/wealth";
@@ -14,6 +15,8 @@ import { LoadError, MigrationNotice, PendingUpdates } from "@/components/finance
 import { getUser } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/profile/get";
 import { getFinanceData } from "@/lib/finance/queries";
+import { versus } from "@/lib/finance/versus";
+import { getExpected } from "@/lib/finance/expected-queries";
 import { getDictionary, getDictionaryOverview } from "@/lib/finance/dictionary-queries";
 import { getLastUpdates } from "@/lib/finance/periodic-queries";
 import { addMonths } from "@/lib/dates";
@@ -25,6 +28,7 @@ export const dynamic = "force-dynamic";
 
 const TABS = [
   { key: "summary", label: "Overview" },
+  { key: "expectations", label: "Expectations" },
   { key: "transactions", label: "Transactions" },
   { key: "dictionary", label: "Dictionary" },
   { key: "budget", label: "Budget" },
@@ -37,7 +41,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 type SP = Promise<{ tab?: string; month?: string }>;
 
-function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Tile({ label, value, hint }: { label: string; value: string; hint?: React.ReactNode }) {
   return (
     <Card className="px-4 py-3">
       <p className="text-xs text-muted">{label}</p>
@@ -55,8 +59,8 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
   const thisMonth = today.slice(0, 7) + "-01";
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") && sp.month! >= "1990-01" && sp.month! <= "2100-12" ? `${sp.month}-01` : thisMonth;
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "summary";
-  const [data, lastUpdates, dictionary, overview] = await Promise.all([
-    getFinanceData(supabase, month), getLastUpdates(supabase), getDictionary(supabase),
+  const [data, lastUpdates, dictionary, expected, overview] = await Promise.all([
+    getFinanceData(supabase, month), getLastUpdates(supabase), getDictionary(supabase), getExpected(supabase, month),
     tab === "dictionary" ? getDictionaryOverview(supabase) : null,
   ]);
 
@@ -83,27 +87,40 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
   const saved = sum("transfer");
 
   const catName = new Map(data.categories.map((c) => [c.id, c.name]));
+  const compare = expected.txs.length > 0;
+  const sumExpected = (type: string) => expected.txs.filter((t) => t.type === type).reduce((a, t) => a + t.amount, 0);
+  /** Pie de cada tarjeta: lo esperado del mes o, si no hay expectativas, el texto de siempre. */
+  const vs = (actual: number, exp: number, hint?: string) =>
+    compare ? <>Expected {formatMoney(exp)}<span className="block">{versus(actual, exp)}</span></> : hint;
+  const expectedBy = new Map<string, number>();
+  for (const t of expected.txs.filter((t) => t.type === "expense")) {
+    const k = t.category_id ?? "none";
+    expectedBy.set(k, (expectedBy.get(k) ?? 0) + t.amount);
+  }
   const spentBy = new Map<string, { amount: number; n: number }>();
   for (const t of data.txs.filter((t) => t.type === "expense")) {
     const k = t.category_id ?? "none";
     const s = spentBy.get(k) ?? { amount: 0, n: 0 };
     spentBy.set(k, { amount: s.amount + t.amount, n: s.n + 1 });
   }
-  const categoryRows = [...spentBy.entries()]
-    .map(([k, v]) => ({ name: k === "none" ? "Uncategorized" : catName.get(k) ?? "Deleted category", ...v }))
-    .sort((a, b) => b.amount - a.amount);
+  const categoryRows = [...new Set([...spentBy.keys(), ...expectedBy.keys()])]
+    .map((k) => ({
+      name: k === "none" ? "Uncategorized" : catName.get(k) ?? "Deleted category",
+      ...(spentBy.get(k) ?? { amount: 0, n: 0 }), expected: expectedBy.get(k) ?? 0,
+    }))
+    .sort((a, b) => b.amount - a.amount || b.expected - a.expected);
 
   const assetsTotal = data.assets.reduce((a, x) => a + x.value, 0);
   const debtTotal = data.liabilities.reduce((a, l) => a + Math.max(0, l.original_amount - l.paid), 0);
   const monthLabel = formatDay(month, "MMMM yyyy");
-  const showMonth = tab === "summary" || tab === "transactions" || tab === "budget";
+  const showMonth = tab === "summary" || tab === "expectations" || tab === "transactions" || tab === "budget";
 
   return (
     <>
       <PageHeader
         title="Finances"
         description="Income, expenses, budget, savings and net worth in Colombian pesos."
-        actions={<NewTxButton today={today} refs={refs} />}
+        actions={tab !== "expectations" ? <NewTxButton today={today} refs={refs} /> : !expected.missing && <NewTxButton key="expected" expected today={month} refs={refs} />}
       />
 
       {lastUpdates && <PendingUpdates last={lastUpdates} today={today} />}
@@ -128,7 +145,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
         </div>
       )}
 
-      {data.error && (
+      {(data.error || expected.error) && (
         <Card className="mb-5 flex items-center gap-2 border-danger/40 px-4 py-3 text-sm">
           <AlertTriangle className="size-4 text-danger" aria-hidden /> Couldn't load your data. Try reloading the page.
         </Card>
@@ -137,19 +154,24 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
       {tab === "summary" && (
         <>
           <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Tile label="Income" value={formatMoney(income)} hint={plural(count("income"), "transaction", "transactions")} />
-            <Tile label="Expenses" value={formatMoney(expense)} hint={plural(count("expense"), "transaction", "transactions")} />
-            <Tile label="Income − expenses" value={formatMoney(income - expense)} hint={data.txs.length ? undefined : "No transactions this month"} />
-            <Tile label="Savings contributions" value={formatMoney(saved)} hint={plural(count("transfer"), "contribution", "contributions")} />
+            <Tile label="Income" value={formatMoney(income)} hint={vs(income, sumExpected("income"), plural(count("income"), "transaction", "transactions"))} />
+            <Tile label="Expenses" value={formatMoney(expense)} hint={vs(expense, sumExpected("expense"), plural(count("expense"), "transaction", "transactions"))} />
+            <Tile label="Income − expenses" value={formatMoney(income - expense)} hint={vs(income - expense, sumExpected("income") - sumExpected("expense"), data.txs.length ? undefined : "No transactions this month")} />
+            <Tile label="Savings contributions" value={formatMoney(saved)} hint={vs(saved, sumExpected("transfer"), plural(count("transfer"), "contribution", "contributions"))} />
           </div>
+          {!compare && !expected.missing && !expected.error && (
+            <p className="-mt-2 mb-5 text-xs text-muted">
+              No expectations for this month. <Link href={href({ tab: "expectations" })} className="text-accent underline-offset-4 hover:underline">Add them</Link> to compare them with your actual figures.
+            </p>
+          )}
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>
               <CardHeader><div><CardTitle>Expenses by category</CardTitle><CardDescription className="capitalize">{monthLabel}</CardDescription></div></CardHeader>
-              <CardContent><CategoryBars rows={categoryRows} /></CardContent>
+              <CardContent><CategoryBars rows={categoryRows} compare={compare} /></CardContent>
             </Card>
             <Card>
               <CardHeader><div><CardTitle>Last 6 months</CardTitle><CardDescription>Income and expenses per month.</CardDescription></div></CardHeader>
-              <CardContent><MonthlyTrend data={data.trend} /></CardContent>
+              <CardContent><MonthlyTrend data={data.trend} expected={expected.byMonth} /></CardContent>
             </Card>
             <Card className="lg:col-span-2">
               <CardHeader>
@@ -165,6 +187,16 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
           </div>
         </>
       )}
+
+      {tab === "expectations" && (expected.missing ? <MigrationNotice file="20261230000100_expected_transactions.sql" /> : !expected.error && (
+        <Card>
+          <CardHeader>
+            <div><CardTitle>Expectations</CardTitle><CardDescription>What you expect this month. Overview compares it with your transactions.</CardDescription></div>
+            <CopyExpectedButton month={month} />
+          </CardHeader>
+          <CardContent><TxList expected txs={expected.txs} refs={refs} today={month} /></CardContent>
+        </Card>
+      ))}
 
       {tab === "transactions" && (
         <Card>

@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import { useResetOnOpen } from "@/lib/use-reset-on-open";
 import { PAYMENT_METHODS, TX_TYPES, txSchema, type TxInput } from "@/lib/finance/schema";
 import { deleteTransaction, saveTransaction } from "@/lib/finance/actions";
+import { deleteExpected, saveExpected } from "@/lib/finance/expected-actions";
+import { formatDay } from "@/lib/format";
 import { txKey, type DictionaryEntry } from "@/lib/finance/dictionary";
 import type { Category, Liability, SavingsGoal, Tx } from "@/lib/finance/queries";
 import { MoneyInput } from "./money-input";
@@ -25,9 +27,28 @@ export interface TxRefs {
   dictionary: DictionaryEntry[];
 }
 
+/** Mes y año de una expectativa. El valor es el primer día del mes ("YYYY-MM-01"). */
+function MonthYear({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [year, month] = value.split("-");
+  const now = new Date().getFullYear();
+  const years = [...new Set([...Array.from({ length: 9 }, (_, i) => now - 3 + i), Number(year)])].sort((a, b) => a - b);
+  return (
+    <div className="grid grid-cols-[1fr_5.5rem] gap-2">
+      <Select id="tx-date" aria-label="Month" value={month} onChange={(e) => onChange(`${year}-${e.target.value}-01`)}>
+        {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((m) => <option key={m} value={m}>{formatDay(`2000-${m}-01`, "MMMM")}</option>)}
+      </Select>
+      <Select aria-label="Year" value={year} onChange={(e) => onChange(`${e.target.value}-${month}-01`)}>
+        {years.map((y) => <option key={y} value={y}>{y}</option>)}
+      </Select>
+    </div>
+  );
+}
+
+/** `expected`: guarda una expectativa del mes en vez de un movimiento; `today` es entonces el mes propuesto. */
 export function TxDialog({
-  open, onOpenChange, tx, preset, today, refs,
-}: { open: boolean; onOpenChange: (o: boolean) => void; tx?: Tx; preset?: Partial<TxInput>; today: string; refs: TxRefs }) {
+  open, onOpenChange, tx, preset, today, refs, expected = false,
+}: { open: boolean; onOpenChange: (o: boolean) => void; tx?: Tx; preset?: Partial<TxInput>; today: string; refs: TxRefs; expected?: boolean }) {
+  const noun = expected ? "expectation" : "transaction";
   const { register, handleSubmit, control, formState, watch, setValue, getValues, reset } = useForm<TxInput>({
     resolver: zodResolver(txSchema),
     values: tx
@@ -63,9 +84,9 @@ export function TxDialog({
   };
 
   const onSubmit = handleSubmit(async (v) => {
-    const r = await saveTransaction(v, tx?.id);
+    const r = await (expected ? saveExpected : saveTransaction)(v, tx?.id);
     if (!r.ok) return void toast.error(r.error);
-    toast.success(tx ? "Transaction updated" : "Transaction saved");
+    toast.success(`${expected ? "Expectation" : "Transaction"} ${tx ? "updated" : "saved"}`);
     onOpenChange(false);
   });
 
@@ -73,9 +94,9 @@ export function TxDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{tx ? "Edit transaction" : "New transaction"}</DialogTitle>
+          <DialogTitle>{tx ? "Edit" : "New"} {noun}</DialogTitle>
           <DialogDescription>
-            {tx?.imported ? "Imported from Segundo Cerebro. The original record isn't changed." : "Amounts in Colombian pesos (COP)."}
+            {tx?.imported ? "Imported from Segundo Cerebro. The original record isn't changed." : expected ? "What you expect for the month, in Colombian pesos (COP)." : "Amounts in Colombian pesos (COP)."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -121,8 +142,10 @@ export function TxDialog({
               <FieldError message={formState.errors.amount?.message} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="tx-date">Date</Label>
-              <Input id="tx-date" type="date" {...register("occurred_on")} />
+              <Label htmlFor="tx-date">{expected ? "Month and year" : "Date"}</Label>
+              {expected
+                ? <Controller control={control} name="occurred_on" render={({ field }) => <MonthYear value={field.value} onChange={field.onChange} />} />
+                : <Input id="tx-date" type="date" {...register("occurred_on")} />}
               <FieldError message={formState.errors.occurred_on?.message} />
             </div>
           </div>
@@ -174,14 +197,14 @@ export function TxDialog({
             {tx ? (
               <ConfirmDialog
                 trigger={<Button type="button" variant="ghost"><Trash2 /> Delete</Button>}
-                title="Delete this transaction?"
+                title={`Delete this ${noun}?`}
                 description={tx.imported
                   ? "It will be deleted from LIFE OS. The original record stays in Segundo Cerebro: if you import again from Settings, it will reappear."
                   : "This can't be undone."}
                 onConfirm={async () => {
-                  const r = await deleteTransaction(tx.id);
+                  const r = await (expected ? deleteExpected : deleteTransaction)(tx.id);
                   if (!r.ok) return void toast.error(r.error);
-                  toast.success("Transaction deleted");
+                  toast.success(`${expected ? "Expectation" : "Transaction"} deleted`);
                   setTimeout(() => onOpenChange(false), 0);
                 }}
               />
@@ -195,13 +218,13 @@ export function TxDialog({
 }
 
 export function NewTxButton({
-  today, refs, preset, label = "New transaction", variant = "default", size = "default",
-}: { today: string; refs: TxRefs; preset?: Partial<TxInput>; label?: string; variant?: "default" | "secondary" | "ghost"; size?: "default" | "sm" }) {
+  today, refs, preset, expected, label = expected ? "New expectation" : "New transaction", variant = "default", size = "default",
+}: { today: string; refs: TxRefs; expected?: boolean; preset?: Partial<TxInput>; label?: string; variant?: "default" | "secondary" | "ghost"; size?: "default" | "sm" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button variant={variant} size={size} onClick={() => setOpen(true)}><Plus /> {label}</Button>
-      <TxDialog open={open} onOpenChange={setOpen} preset={preset} today={today} refs={refs} />
+      <TxDialog open={open} onOpenChange={setOpen} preset={preset} today={today} refs={refs} expected={expected} />
     </>
   );
 }
