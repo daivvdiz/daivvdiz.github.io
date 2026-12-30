@@ -20,6 +20,8 @@ create table if not exists public.expected_transactions (
   notes             text,
   savings_goal_id   uuid references public.savings_goals(id) on delete set null,
   liability_id      uuid references public.liabilities(id) on delete set null,
+  -- Obligación del crédito del fondo de empleados que se espera pagar (la llave que usan los pagos).
+  fund_obligation   text check (length(fund_obligation) <= 60),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
