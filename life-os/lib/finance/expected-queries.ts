@@ -12,7 +12,7 @@ export interface MonthTotals { income: number; expense: number; n: number }
  */
 export async function getExpected(supabase: SupabaseClient, month: string) {
   const r = await supabase.from("expected_transactions")
-    .select("id, type, description, amount, occurred_on:month, category_id, payment_method, notes, savings_goal_id, liability_id")
+    .select("id, type, description, amount, occurred_on:month, category_id, payment_method, notes, savings_goal_id, liability_id, fund_obligation")
     .gte("month", addMonths(month, -5)).lte("month", month)
     .order("amount", { ascending: false }).order("created_at");
   const all = (r.data ?? []).map((t) => ({ ...t, amount: Number(t.amount), imported: false })) as Tx[];

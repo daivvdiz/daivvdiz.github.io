@@ -1,5 +1,5 @@
 -- ============================================================
--- LIFE OS · Finanzas: expectativas por mes (migración 10)
+-- LIFE OS · Finanzas: expectativas por mes (migración 11)
 --
 -- SOLO AGREGA una tabla nueva. Ejecutarla no cambia ningún movimiento.
 -- Se puede ejecutar más de una vez.
@@ -21,7 +21,7 @@ create table if not exists public.expected_transactions (
   savings_goal_id   uuid references public.savings_goals(id) on delete set null,
   liability_id      uuid references public.liabilities(id) on delete set null,
   -- Obligación del crédito del fondo de empleados que se espera pagar (la llave que usan los pagos).
-  fund_obligation   text check (length(fund_obligation) <= 60),
+  fund_obligation   text check (length(btrim(fund_obligation)) between 1 and 60),
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now()
 );
@@ -34,3 +34,6 @@ create policy "own rows" on public.expected_transactions for all to authenticate
 drop trigger if exists set_updated_at on public.expected_transactions;
 create trigger set_updated_at before update on public.expected_transactions
   for each row execute function public.set_updated_at();
+
+-- Para que la API de Supabase vea la tabla de inmediato.
+notify pgrst, 'reload schema';

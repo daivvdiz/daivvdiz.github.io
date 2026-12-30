@@ -62,7 +62,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
   const month = /^\d{4}-\d{2}$/.test(sp.month ?? "") && sp.month! >= "1990-01" && sp.month! <= "2100-12" ? `${sp.month}-01` : thisMonth;
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "summary";
   const [data, lastUpdates, dictionary, expected, overview] = await Promise.all([
-    getFinanceData(supabase, month), getLastUpdates(supabase), getDictionary(supabase), getExpected(supabase, month),
+    getFinanceData(supabase, month, prefs.timeZone), getLastUpdates(supabase), getDictionary(supabase), getExpected(supabase, month),
     tab === "dictionary" ? getDictionaryOverview(supabase) : null,
   ]);
 

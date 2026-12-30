@@ -29,6 +29,7 @@ export async function saveExpected(input: TxInput, id?: string): Promise<Result>
     notes: v.notes || null,
     savings_goal_id: v.type === "transfer" ? v.savings_goal_id || null : null,
     liability_id: v.type === "expense" ? v.liability_id || null : null,
+    fund_obligation: v.type === "expense" ? v.fund_obligation || null : null,
   };
   const r = id
     ? await supabase.from("expected_transactions").update(row).eq("id", uuid.parse(id)).eq("user_id", user.id)
@@ -52,7 +53,7 @@ export async function copyExpected(toMonth: string): Promise<{ ok: true; count: 
   const from = addMonths(to, -1);
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase.from("expected_transactions")
-    .select("month, type, description, amount, category_id, payment_method, notes, savings_goal_id, liability_id")
+    .select("month, type, description, amount, category_id, payment_method, notes, savings_goal_id, liability_id, fund_obligation")
     .in("month", [from, to]);
   if (error) return fail(error.code, "Couldn't read last month's expectations.");
   const key = (t: { type: string; description: string }) => `${t.type}:${txKey(t.description)}`;
