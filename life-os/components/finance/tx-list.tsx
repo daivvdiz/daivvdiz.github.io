@@ -8,6 +8,7 @@ import { formatDay, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TX_TYPES } from "@/lib/finance/schema";
 import type { Tx } from "@/lib/finance/queries";
+import { creditLabel, obligationKey } from "@/lib/finance/fund-debts";
 import { TxDialog, type TxRefs } from "./tx-dialog";
 
 export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: string }) {
@@ -26,7 +27,8 @@ export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: s
       (t) =>
         (!type || t.type === type) &&
         (!cat || (cat === "none" ? !t.category_id && t.type !== "transfer" : t.category_id === cat)) &&
-        (!term || t.description.toLowerCase().includes(term) || (t.notes ?? "").toLowerCase().includes(term)),
+        (!term || t.description.toLowerCase().includes(term) || (t.notes ?? "").toLowerCase().includes(term) ||
+          (t.fund_obligation ?? "").toLowerCase().includes(term)),
     );
   }, [txs, q, type, cat]);
   const totals = shown.reduce((a, t) => ({ ...a, [t.type]: a[t.type] + t.amount }), { income: 0, expense: 0, transfer: 0 });
@@ -62,7 +64,8 @@ export function TxList({ txs, refs, today }: { txs: Tx[]; refs: TxRefs; today: s
           {shown.map((t) => {
             const detail = t.type === "transfer"
               ? `Savings · ${savName.get(t.savings_goal_id ?? "") ?? "—"}`
-              : [t.category_id ? catName.get(t.category_id) : "Uncategorized", t.liability_id ? `Payment to ${liabName.get(t.liability_id) ?? "debt"}` : null, t.payment_method]
+              : [t.category_id ? catName.get(t.category_id) : "Uncategorized", t.liability_id ? `Payment to ${liabName.get(t.liability_id) ?? "debt"}` : null,
+                  t.fund_obligation ? `Payment to ${creditLabel({ obligation: t.fund_obligation, description: refs.creditNames[obligationKey(t.fund_obligation)] ?? "" })}` : null, t.payment_method]
                   .filter(Boolean).join(" · ");
             return (
               <li key={t.id}>

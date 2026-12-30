@@ -86,7 +86,7 @@ export function LiabilitiesCard({ data }: { data: Overview }) {
       <CardHeader>
         <div>
           <CardTitle>Active debts</CardTitle>
-          <CardDescription>The amount paid is calculated from your logged payments.</CardDescription>
+          <CardDescription>From your logged payments and the latest employee fund month.</CardDescription>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -95,8 +95,8 @@ export function LiabilitiesCard({ data }: { data: Overview }) {
           return (
             <div key={l.id} className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span className="font-medium">{l.name}</span>
-                <span className="text-xs text-muted tabular-nums">
+                <span className="min-w-0 break-words font-medium">{l.name}{l.obligation && <span className="text-xs font-normal text-muted"> · {l.obligation}</span>}</span>
+                <span className="shrink-0 text-xs text-muted tabular-nums">
                   {formatMoney(l.paid)} {l.original > 0 && <>of {formatMoney(l.original)}</>}
                 </span>
               </div>
@@ -105,9 +105,9 @@ export function LiabilitiesCard({ data }: { data: Overview }) {
                   <div className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
                 </div>
               ) : (
-                <p className="text-xs text-muted">No total amount logged.</p>
+                <p className="text-xs text-muted">{l.left != null ? `${formatMoney(l.left)} left` : "No total amount logged."}</p>
               )}
-              {pct != null && <p className="text-xs text-muted">{formatNumber(pct)}% paid · {formatMoney(Math.max(0, l.original - l.paid))} left</p>}
+              {pct != null && <p className="text-xs text-muted">{formatNumber(pct)}% paid · {formatMoney(l.left)} left</p>}
             </div>
           );
         })}

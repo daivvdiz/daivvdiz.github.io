@@ -51,8 +51,8 @@ export function formatDuration(seconds: number | null | undefined) {
 }
 
 /** Today in the user's time zone, as "YYYY-MM-DD". */
-export function todayISO(timeZone = TIMEZONE) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export function todayISO(timeZone = TIMEZONE, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
 export function currentHour(timeZone = TIMEZONE) {

@@ -31,8 +31,10 @@ export const txSchema = z
     notes: text(2000),
     savings_goal_id: optUuid,
     liability_id: optUuid,
+    fund_obligation: text(60),
   })
-  .refine((v) => v.type !== "transfer" || !!v.savings_goal_id, { path: ["savings_goal_id"], message: "Choose which savings goal the contribution goes to" });
+  .refine((v) => v.type !== "transfer" || !!v.savings_goal_id, { path: ["savings_goal_id"], message: "Choose which savings goal the contribution goes to" })
+  .refine((v) => !v.liability_id || !v.fund_obligation, { path: ["liability_id"], message: "Choose a single debt" });
 export type TxInput = z.infer<typeof txSchema>;
 
 export const categorySchema = z.object({

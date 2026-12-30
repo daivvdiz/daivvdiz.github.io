@@ -22,6 +22,7 @@ En **Supabase → SQL Editor → New query**, ejecuta en orden:
 6. [`supabase/migrations/20261120000300_market_tax_rollback.sql`](../supabase/migrations/20261120000300_market_tax_rollback.sql): solo si ya habías ejecutado la migración de impuestos de Market (`20261120000200_market_tax.sql`, retirada); la deshace sin borrar mercados ni precios.
 7. [`supabase/migrations/20261229000100_fund_severance.sql`](../supabase/migrations/20261229000100_fund_severance.sql): crea las tablas de **Finances → Employee fund** (cortes mensuales con aportes y créditos vigentes) y **Severance** (cesantías, una vez al año).
 8. [`supabase/migrations/20261229000200_transaction_dictionary.sql`](../supabase/migrations/20261229000200_transaction_dictionary.sql): crea el diccionario de transacciones (**Finances → Dictionary**). Los movimientos solo cambian al pulsar *Update*.
+9. [`supabase/migrations/20261230000100_fund_payments.sql`](../supabase/migrations/20261230000100_fund_payments.sql): agrega a los movimientos la obligación del crédito del fondo que pagan, para asignarles pagos desde **Finances → Day to day**.
 
 Ninguna modifica ni borra `registros`, `ajustes` ni el bucket `documentos`; la 4 solo agrega columnas y la 5, la 7 y la 8 solo agregan tablas y funciones nuevas. Se pueden ejecutar más de una vez.
 
