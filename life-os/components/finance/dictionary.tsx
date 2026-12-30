@@ -23,8 +23,8 @@ const txs = (n: number) => `${n} ${n === 1 ? "transaction" : "transactions"}`;
 
 type Editing = { entry?: DictionaryEntry; group?: DescriptionGroup };
 
-function EntryForm({ open, onOpenChange, editing, categories }: {
-  open: boolean; onOpenChange: (o: boolean) => void; editing: Editing; categories: Category[];
+function EntryForm({ open, onOpenChange, editing, entries, categories }: {
+  open: boolean; onOpenChange: (o: boolean) => void; editing: Editing; entries: DictionaryEntry[]; categories: Category[];
 }) {
   const { entry, group } = editing;
   const from = entry ?? group;
@@ -38,10 +38,21 @@ function EntryForm({ open, onOpenChange, editing, categories }: {
   useResetOnOpen(open, () => reset());
   const type = watch("type");
 
+  // Otra entrada que ya tiene esta descripción: al guardar, las dos se unen.
+  const findTarget = (t: string, d: string) => entries.find((e) => e.id !== entry?.id && e.type === t && txKey(e.description) === txKey(d));
+  const target = findTarget(type, watch("description"));
+  /** Al coincidir con otra entrada, muestra sus datos (salvo los que ya se cambiaron a mano). */
+  const showDetails = (t: string, d: string) => {
+    const next = findTarget(t, d);
+    if (next?.id === target?.id) return;
+    if (!formState.dirtyFields.category_id) setValue("category_id", next?.category_id ?? (from?.type === t ? from.category_id : null) ?? "");
+    if (!formState.dirtyFields.payment_method) setValue("payment_method", next?.payment_method ?? from?.payment_method ?? "");
+  };
+
   const onSubmit = handleSubmit(async (v) => {
-    const r = await saveDictionaryEntry(v, entry?.id, group?.description);
+    const r = await saveDictionaryEntry(v, entry?.id, group?.description, target?.id);
     if (!r.ok) return void toast.error(r.error);
-    toast.success(entry ? "Dictionary entry saved" : "Added to the dictionary");
+    toast.success(target && from ? `Merged into “${v.description.trim()}”` : entry ? "Dictionary entry saved" : "Added to the dictionary");
     onOpenChange(false);
   });
 
@@ -55,15 +66,22 @@ function EntryForm({ open, onOpenChange, editing, categories }: {
         <form onSubmit={onSubmit} className="space-y-4" noValidate>
           <div className="space-y-1.5">
             <Label htmlFor="dic-desc">Description</Label>
-            <Input id="dic-desc" maxLength={200} placeholder="E.g. Sueldo Básico" aria-invalid={!!formState.errors.description} {...register("description")} />
+            <Input id="dic-desc" maxLength={200} placeholder="E.g. Sueldo Básico" aria-invalid={!!formState.errors.description} {...register("description", { onChange: (e) => showDetails(type, e.target.value) })} />
             <FieldError message={formState.errors.description?.message} />
+            {target && (
+              <p className="text-xs text-warning" role="status">
+                {from
+                  ? `“${target.description}” is already in the dictionary. Saving merges “${from.description}” into it with the details below.`
+                  : `“${target.description}” is already in the dictionary. Saving changes its details to the ones below.`}
+              </p>
+            )}
           </div>
           {from ? (
             <p className="text-xs text-muted">Type: {TX_TYPES[type]}</p>
           ) : (
             <div className="space-y-1.5">
               <Label htmlFor="dic-type">Type</Label>
-              <Select id="dic-type" {...register("type", { onChange: () => setValue("category_id", "") })}>
+              <Select id="dic-type" {...register("type", { onChange: (e) => { setValue("category_id", ""); showDetails(e.target.value, watch("description")); } })}>
                 <option value="expense">{TX_TYPES.expense}</option>
                 <option value="income">{TX_TYPES.income}</option>
               </Select>
@@ -99,7 +117,7 @@ function EntryForm({ open, onOpenChange, editing, categories }: {
                 }}
               />
             ) : <span />}
-            <Button type="submit" disabled={formState.isSubmitting}>{formState.isSubmitting ? "Saving…" : "Save"}</Button>
+            <Button type="submit" disabled={formState.isSubmitting}>{formState.isSubmitting ? "Saving…" : target && from ? "Merge" : "Save"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -255,7 +273,7 @@ export function DictionaryView({ entries, usage, groups, categories }: {
           )}
         </CardContent>
       </Card>
-      <EntryForm open={open} onOpenChange={setOpen} editing={editing} categories={categories} />
+      <EntryForm open={open} onOpenChange={setOpen} editing={editing} entries={entries} categories={categories} />
     </div>
   );
 }

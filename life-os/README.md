@@ -24,8 +24,9 @@ En **Supabase → SQL Editor → New query**, ejecuta en orden:
 8. [`supabase/migrations/20261229000200_transaction_dictionary.sql`](../supabase/migrations/20261229000200_transaction_dictionary.sql): crea el diccionario de transacciones (**Finances → Dictionary**). Los movimientos solo cambian al pulsar *Update*.
 9. [`supabase/migrations/20261230000100_fund_payments.sql`](../supabase/migrations/20261230000100_fund_payments.sql): agrega a los movimientos la obligación del crédito del fondo que pagan, para asignarles pagos desde **Finances → Day to day**.
 10. [`supabase/migrations/20261230000100_expected_transactions.sql`](../supabase/migrations/20261230000100_expected_transactions.sql): crea las expectativas por mes (**Finances → Expectations**), que Overview compara con los movimientos.
+11. [`supabase/migrations/20261230000200_dictionary_merge.sql`](../supabase/migrations/20261230000200_dictionary_merge.sql): permite unir en el diccionario dos descripciones ("Cartera+" y "Cartera"). Requiere la 8.
 
-Ninguna modifica ni borra `registros`, `ajustes` ni el bucket `documentos`; la 4 y la 9 solo agregan columnas y la 5, la 7, la 8 y la 10 solo agregan tablas y funciones nuevas. Se pueden ejecutar más de una vez.
+Ninguna modifica ni borra `registros`, `ajustes` ni el bucket `documentos`; la 4 y la 9 solo agregan columnas, la 11 agrega una columna y actualiza funciones del diccionario, y la 5, la 7, la 8 y la 10 solo agregan tablas y funciones nuevas. Se pueden ejecutar más de una vez.
 
 ### 2. Vercel
 1. [vercel.com/signup](https://vercel.com/signup) → plan **Hobby** → **Continue with GitHub**.
