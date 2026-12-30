@@ -22,9 +22,9 @@ En **Supabase → SQL Editor → New query**, ejecuta en orden:
 6. [`supabase/migrations/20261120000300_market_tax_rollback.sql`](../supabase/migrations/20261120000300_market_tax_rollback.sql): solo si ya habías ejecutado la migración de impuestos de Market (`20261120000200_market_tax.sql`, retirada); la deshace sin borrar mercados ni precios.
 7. [`supabase/migrations/20261229000100_fund_severance.sql`](../supabase/migrations/20261229000100_fund_severance.sql): crea las tablas de **Finances → Employee fund** (cortes mensuales con aportes y créditos vigentes) y **Severance** (cesantías, una vez al año).
 8. [`supabase/migrations/20261229000200_transaction_dictionary.sql`](../supabase/migrations/20261229000200_transaction_dictionary.sql): crea el diccionario de transacciones (**Finances → Dictionary**). Los movimientos solo cambian al pulsar *Update*.
-9. [`supabase/migrations/20261230000100_fund_payments.sql`](../supabase/migrations/20261230000100_fund_payments.sql): agrega a los movimientos la obligación del crédito del fondo que pagan, para asignarles pagos desde **Finances → Day to day**.
+9. [`supabase/migrations/20261230000100_expected_transactions.sql`](../supabase/migrations/20261230000100_expected_transactions.sql): crea las expectativas por mes (**Finances → Expectations**), que Overview compara con los movimientos.
 
-Ninguna modifica ni borra `registros`, `ajustes` ni el bucket `documentos`; la 4 solo agrega columnas y la 5, la 7 y la 8 solo agregan tablas y funciones nuevas. Se pueden ejecutar más de una vez.
+Ninguna modifica ni borra `registros`, `ajustes` ni el bucket `documentos`; la 4 solo agrega columnas y la 5, la 7, la 8 y la 9 solo agregan tablas y funciones nuevas. Se pueden ejecutar más de una vez.
 
 ### 2. Vercel
 1. [vercel.com/signup](https://vercel.com/signup) → plan **Hobby** → **Continue with GitHub**.
@@ -86,6 +86,7 @@ middleware.ts           Redirige a /login si no hay sesión
 - [x] Market: mercados de la canasta familiar (productos, cantidad, precio unitario) y tabla de precios promedio, último precio y cambio por producto
 - [x] Finances por frecuencia: menú desplegable con el día a día, el fondo de empleados (mensual) y las cesantías (anual), con aviso cuando toca actualizar
 - [x] Diccionario de transacciones: guarda descripción, categoría y medio de pago de lo que se repite, completa los movimientos nuevos y actualiza los anteriores con *Update*
+- [x] Expectativas: ingresos, gastos y ahorro esperados por mes y año, comparados con lo real en Overview
 - [ ] Fiduciaria (cuota del apartamento) dentro de Finances
 - [x] Fase 5b: carrera (cargos y evolución salarial, aplicaciones con entrevistas, skills con historial de nivel, proyectos de portafolio, aprendizaje)
 - [x] Fase 6: entrenamiento físico y de estudio (simulacros con puntaje, nivel, preguntas, correctas, incorrectas y tiempo; entrenamientos con ejercicios, progresión por ejercicio, medidas corporales, nutrición opcional, frecuencia, volumen, tipos de actividad y sueño)
