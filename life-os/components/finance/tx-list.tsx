@@ -8,6 +8,7 @@ import { formatDay, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { TX_TYPES } from "@/lib/finance/schema";
 import type { Tx } from "@/lib/finance/queries";
+import { txKey } from "@/lib/finance/dictionary";
 import { creditLabel, obligationKey } from "@/lib/finance/fund-debts";
 import { TxDialog, type TxRefs } from "./tx-dialog";
 
@@ -23,16 +24,29 @@ export function TxList({ txs, refs, today, expected = false }: { txs: Tx[]; refs
   const savName = new Map(refs.savings.map((s) => [s.id, s.name]));
   const liabName = new Map(refs.liabilities.map((l) => [l.id, l.name]));
 
+  // Una categoría puede existir para gastos y para ingresos: en el filtro es una sola opción por nombre.
+  const catOptions = useMemo(() => {
+    const byName = new Map<string, { name: string; ids: Set<string> }>();
+    for (const c of refs.categories) {
+      const k = txKey(c.name);
+      const o = byName.get(k);
+      if (o) o.ids.add(c.id);
+      else byName.set(k, { name: c.name, ids: new Set([c.id]) });
+    }
+    return [...byName].map(([k, o]) => ({ value: `name:${k}`, ...o }));
+  }, [refs.categories]);
+
   const shown = useMemo(() => {
+    const catIds = catOptions.find((o) => o.value === cat)?.ids;
     const term = q.trim().toLowerCase();
     return txs.filter(
       (t) =>
         (!type || t.type === type) &&
-        (!cat || (cat === "none" ? !t.category_id && t.type !== "transfer" : t.category_id === cat)) &&
+        (!cat || (cat === "none" ? !t.category_id && t.type !== "transfer" : !!t.category_id && !!catIds?.has(t.category_id))) &&
         (!term || t.description.toLowerCase().includes(term) || (t.notes ?? "").toLowerCase().includes(term) ||
           (t.fund_obligation ?? "").toLowerCase().includes(term)),
     );
-  }, [txs, q, type, cat]);
+  }, [txs, q, type, cat, catOptions]);
   const totals = shown.reduce((a, t) => ({ ...a, [t.type]: a[t.type] + t.amount }), { income: 0, expense: 0, transfer: 0 });
 
   if (!txs.length)
@@ -55,7 +69,7 @@ export function TxList({ txs, refs, today, expected = false }: { txs: Tx[]; refs
         <Select aria-label="Filter by category" value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">All categories</option>
           <option value="none">Uncategorized</option>
-          {refs.categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.kind === "income" ? "income" : "expense"})</option>)}
+          {catOptions.map((o) => <option key={o.value} value={o.value}>{o.name}</option>)}
         </Select>
       </div>
       <p className="text-xs text-muted tabular-nums">
