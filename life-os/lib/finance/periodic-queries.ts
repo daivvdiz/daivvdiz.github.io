@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissing } from "@/lib/market/queries";
+import { creditNames, fundDebts, type FundPayment } from "./fund-debts";
 import type { Contribution, Credit, Severance, Statement } from "./periodic";
 
 const num = (v: unknown) => (v == null ? null : Number(v));
@@ -10,11 +11,12 @@ const lines = (v: unknown) => ((v ?? []) as Row[]).slice().sort((a, b) => Number
 
 /** Cortes del fondo de empleados, del más reciente al más antiguo. */
 export async function getFund(supabase: SupabaseClient) {
-  const r = await supabase.from("fund_statements").select("id, month, fund_contributions(*), fund_credits(*)").order("month", { ascending: false });
+  const r = await supabase.from("fund_statements").select("id, month, updated_at, fund_contributions(*), fund_credits(*)").order("month", { ascending: false });
   const missing = isMissing(r.error?.code);
   const statements: Statement[] = ((r.data ?? []) as Row[]).map((s) => ({
     id: str(s.id),
     month: str(s.month),
+    saved_at: str(s.updated_at),
     contributions: lines(s.fund_contributions).map((c): Contribution => ({
       id: str(c.id), obligation: str(c.obligation), description: str(c.description), monthly_payment: num(c.monthly_payment), balance: Number(c.balance),
       pending_payment: num(c.pending_payment), due_date: str(c.due_date), next_due_amount: num(c.next_due_amount), withdrawal_quota: num(c.withdrawal_quota),
@@ -26,6 +28,24 @@ export async function getFund(supabase: SupabaseClient) {
     })),
   }));
   return { statements, missing, error: missing ? null : r.error };
+}
+
+/** Créditos del fondo como deudas, con los pagos asignados por obligación. */
+export async function getFundDebts(supabase: SupabaseClient, timeZone: string) {
+  const [fund, paid] = await Promise.all([
+    getFund(supabase),
+    supabase.from("transactions").select("id, fund_obligation, amount, occurred_on, created_at").not("fund_obligation", "is", null),
+  ]);
+  // Sin la migración de pagos los créditos se ven igual, pero todavía no se les pueden asignar pagos.
+  const missing = paid.error?.code === "42703";
+  const payments: FundPayment[] = (paid.data ?? []).map((p) => ({
+    id: str(p.id), obligation: str(p.fund_obligation), amount: Number(p.amount), occurred_on: str(p.occurred_on), created_at: str(p.created_at),
+  }));
+  return {
+    debts: fundDebts(fund.statements, payments, timeZone),
+    names: creditNames(fund.statements),
+    payments, missing, error: fund.error ?? (missing ? null : paid.error),
+  };
 }
 
 /** Saldos de cesantías, del más reciente al más antiguo. */

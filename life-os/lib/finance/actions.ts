@@ -43,9 +43,16 @@ export async function saveTransaction(input: TxInput, id?: string): Promise<Resu
     savings_goal_id: v.type === "transfer" ? orNull(v.savings_goal_id) : null,
     liability_id: v.type === "expense" ? orNull(v.liability_id) : null,
   };
-  const r = id
-    ? await supabase.from("transactions").update(row).eq("id", uuid.parse(id)).eq("user_id", user.id)
-    : await supabase.from("transactions").insert({ ...row, user_id: user.id });
+  const fund_obligation = v.type === "expense" ? orNull(v.fund_obligation) : null;
+  const save = (values: object) => id
+    ? supabase.from("transactions").update(values).eq("id", uuid.parse(id)).eq("user_id", user.id)
+    : supabase.from("transactions").insert({ ...values, user_id: user.id });
+  let r = await save({ ...row, fund_obligation });
+  // PGRST204: falta la columna. Los movimientos que no pagan un crédito del fondo se guardan igual.
+  if (r.error?.code === "PGRST204") {
+    if (fund_obligation) return { ok: false, error: "To link payments to the employee fund, run the 20261230000100_fund_payments.sql migration in Supabase." };
+    r = await save(row);
+  }
   if (r.error) return { ok: false, error: "Couldn't save the transaction." };
   return done();
 }

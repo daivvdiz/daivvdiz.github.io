@@ -4,6 +4,7 @@ import { formatDay, monthRange, todayISO } from "@/lib/format";
 import type { ActivityItem, CalendarEvent, LifeAssessment } from "@/lib/types";
 import { WORKOUT_TYPES } from "@/lib/types";
 import { addDays } from "@/lib/dates";
+import { getFundDebts } from "@/lib/finance/periodic-queries";
 import { fetchEvents } from "@/lib/calendar/queries";
 
 const ACTIVE_STAGES = ["interested", "applied", "recruiter_screen", "technical_interview", "final_interview", "offer"];
@@ -21,7 +22,7 @@ export async function getOverview(supabase: SupabaseClient, timeZone: string) {
 
   const [
     entry, habitsDone, events, assessments, activeGoals, income, expenses,
-    applications, workouts, memories, liabilities, liabilityPayments, legacyCount, monthWorkouts,
+    applications, workouts, memories, liabilities, liabilityPayments, legacyCount, monthWorkouts, fund,
   ] = await Promise.all([
     supabase.from("daily_entries")
       .select("id, mood, energy, stress, sleep_hours, daily_accomplishments(content, is_main, created_at)")
@@ -43,6 +44,7 @@ export async function getOverview(supabase: SupabaseClient, timeZone: string) {
     supabase.from("transactions").select("liability_id, amount").not("liability_id", "is", null),
     supabase.rpc("preview_segundo_cerebro_import"),
     supabase.from("workouts").select("id", { count: "exact", head: true }).gte("performed_on", start).lte("performed_on", end),
+    getFundDebts(supabase, timeZone),
   ]);
 
   const accomplishments = (entry.data?.daily_accomplishments ?? []) as { content: string; is_main: boolean; created_at: string }[];
@@ -83,12 +85,18 @@ export async function getOverview(supabase: SupabaseClient, timeZone: string) {
       expenseCount: expenses.data?.length ?? 0,
       net: monthIncome - monthExpenses,
     },
-    liabilities: (liabilities.data ?? []).map((l) => ({
-      id: l.id as string,
-      name: l.name as string,
-      original: Number(l.original_amount),
-      paid: paidByLiability.get(l.id as string) ?? 0,
-    })),
+    liabilities: [
+      ...(liabilities.data ?? []).map((l) => {
+        const original = Number(l.original_amount);
+        const paid = paidByLiability.get(l.id as string) ?? 0;
+        return { id: l.id as string, name: l.name as string, obligation: "", original, paid, left: original > 0 ? Math.max(0, original - paid) : null };
+      }),
+      // Créditos del fondo: lo pagado sale del saldo del último corte, no de sumar pagos.
+      ...fund.debts.map((d) => ({
+        id: d.id, name: d.description, obligation: d.obligation, original: d.initial ?? 0,
+        paid: d.initial ? Math.max(0, d.initial - d.balance) : d.paidSince, left: d.balance as number | null,
+      })),
+    ],
     activeApplications: applications.count ?? 0,
     monthWorkouts: monthWorkouts.count ?? 0,
     workouts: (workouts.data ?? []).map((w) => ({

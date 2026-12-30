@@ -107,7 +107,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       {tab === "compare" ? (
         <Compare sp={sp} today={today} timeZone={prefs.timeZone} weekStartsOn={prefs.weekStartsOn} />
       ) : tab === "balance" ? (
-        <Balance today={today} />
+        <Balance today={today} timeZone={prefs.timeZone} />
       ) : (
         <PeriodTabs tab={tab} from={period.from} to={period.to} timeZone={prefs.timeZone} weekStartsOn={prefs.weekStartsOn} />
       )}
@@ -117,7 +117,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
 
 async function PeriodTabs({ tab, from, to, timeZone, weekStartsOn }: { tab: Tab; from: string; to: string; timeZone: string; weekStartsOn: number }) {
   const { supabase } = await getUser();
-  const [raw, snap] = await Promise.all([getRaw(supabase, from, to, timeZone), getSnapshot(supabase)]);
+  const [raw, snap] = await Promise.all([getRaw(supabase, from, to, timeZone), getSnapshot(supabase, timeZone)]);
   const { by, buckets } = makeBuckets(from, to, weekStartsOn);
   const ser = series(raw, buckets, weekStartsOn);
   const all = summarize(raw, from, to, weekStartsOn);
@@ -457,9 +457,9 @@ async function Compare({ sp, today, timeZone, weekStartsOn }: { sp: SP; today: s
   );
 }
 
-async function Balance({ today }: { today: string }) {
+async function Balance({ today, timeZone }: { today: string; timeZone: string }) {
   const { supabase } = await getUser();
-  const snap = await getSnapshot(supabase);
+  const snap = await getSnapshot(supabase, timeZone);
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <LifeRadar assessments={snap.assessments as LifeAssessment[]} today={today} />
