@@ -3,7 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { previewImport, runImport, type PreviewRow } from "@/lib/import/actions";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { discardPending, previewImport, runImport, type PreviewRow } from "@/lib/import/actions";
 
 const LABELS: Record<string, string> = {
   transactions: "payments",
@@ -18,6 +19,7 @@ const LABELS: Record<string, string> = {
 
 export function DataImport() {
   const [rows, setRows] = useState<PreviewRow[] | null>(null);
+  const [discarded, setDiscarded] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -25,6 +27,7 @@ export function DataImport() {
     previewImport().then((r) => {
       if (r.ok) {
         setRows(r.rows);
+        setDiscarded(r.discarded);
         setError(null);
       } else setError(r.error);
     });
@@ -48,6 +51,13 @@ export function DataImport() {
       await load();
     });
 
+  const doDiscard = async () => {
+    const r = await discardPending();
+    if (!r.ok) return void toast.error(r.error);
+    toast.success(`Discarded: ${r.discarded} ${r.discarded === 1 ? "record" : "records"}`);
+    await load();
+  };
+
   if (error) return <p className="text-sm text-danger" role="alert">{error}</p>;
   if (!rows) return <p className="text-sm text-muted">Checking Segundo Cerebro…</p>;
   if (total === 0) return <p className="text-sm text-muted">No Segundo Cerebro records were found in your account.</p>;
@@ -62,7 +72,7 @@ export function DataImport() {
               <th scope="col" className="px-3 py-2 font-medium">Original category</th>
               <th scope="col" className="px-3 py-2 font-medium">Destination in LIFE OS</th>
               <th scope="col" className="px-3 py-2 text-right font-medium">Records</th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">Already copied</th>
+              <th scope="col" className="px-3 py-2 text-right font-medium">{discarded > 0 ? "Copied or discarded" : "Already copied"}</th>
             </tr>
           </thead>
           <tbody>
@@ -81,11 +91,22 @@ export function DataImport() {
         <p className="text-xs text-muted">
           {pendingCount > 0
             ? `${pendingCount} of ${total} records left to copy. The originals aren't changed, and running the import again won't duplicate anything.`
-            : `All ${total} records are already in LIFE OS. Anything new you log with the iOS Shortcut is copied automatically.`}
+            : discarded > 0
+              ? `Nothing left to copy. You discarded ${discarded} ${discarded === 1 ? "record" : "records"}; the originals are still in Segundo Cerebro. Anything new you log with the iOS Shortcut is copied automatically.`
+              : `All ${total} records are already in LIFE OS. Anything new you log with the iOS Shortcut is copied automatically.`}
         </p>
-        <Button onClick={doImport} disabled={pending || pendingCount === 0}>
-          {pending ? "Importing…" : "Import now"}
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <ConfirmDialog
+            trigger={<Button variant="secondary" disabled={pending || pendingCount === 0}>Discard now</Button>}
+            title={`Discard ${pendingCount} pending ${pendingCount === 1 ? "record" : "records"}?`}
+            description="They won't be copied to LIFE OS and you won't be reminded about them again. Nothing is deleted: the originals stay in Segundo Cerebro. You can't undo this from LIFE OS."
+            confirmLabel="Discard"
+            onConfirm={doDiscard}
+          />
+          <Button onClick={doImport} disabled={pending || pendingCount === 0}>
+            {pending ? "Importing…" : "Import now"}
+          </Button>
+        </div>
       </div>
     </div>
   );

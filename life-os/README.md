@@ -56,6 +56,8 @@ Entra con el mismo correo y contraseña de Segundo Cerebro → **Ajustes → Imp
 
 Cada copia guarda `legacy_registro_id`: repetir la importación no duplica nada. Lo que registres después con el **Atajo de iOS** se copia solo (trigger en `registros`); si la copia falla, el registro original se guarda igual.
 
+Si no quieres traer lo pendiente, **Discard now** (junto a *Import now*) lo marca como descartado: el aviso de Overview desaparece y el importador lo salta. Los originales no se borran de Segundo Cerebro.
+
 ## Desarrollo local
 ```bash
 cd life-os
