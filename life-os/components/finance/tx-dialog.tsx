@@ -15,10 +15,9 @@ import { useResetOnOpen } from "@/lib/use-reset-on-open";
 import { PAYMENT_METHODS, TX_TYPES, txSchema, type TxInput } from "@/lib/finance/schema";
 import { deleteTransaction, saveTransaction } from "@/lib/finance/actions";
 import { deleteExpected, saveExpected } from "@/lib/finance/expected-actions";
-import { formatDay } from "@/lib/format";
+import { formatDay, formatMoney } from "@/lib/format";
 import { txKey, type DictionaryEntry } from "@/lib/finance/dictionary";
 import { creditLabel, obligationKey, type FundCreditRef } from "@/lib/finance/fund-debts";
-import { formatMoney } from "@/lib/format";
 import type { Category, Liability, SavingsGoal, Tx } from "@/lib/finance/queries";
 import { MoneyInput } from "./money-input";
 
