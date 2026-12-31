@@ -61,20 +61,22 @@ Si no quieres traer lo pendiente, **Discard now** (junto a *Import now*) lo marc
 ### 4. Nubes externas (opcional)
 Google Drive y OneDrive se ven en **Life archive → Documents**. LIFE OS lee la lista en vivo y **no guarda nada de las nubes en Supabase**: ni archivos, ni nombres, ni permisos. El permiso queda cifrado en una cookie de tu navegador, así que se conecta una vez por dispositivo. El acceso a los archivos es de solo lectura; en Google Drive, además, solo a nombres y carpetas, no al contenido.
 
+**Quién hace qué:** estos pasos los hace **una sola vez quien administra la app**. Identifican a LIFE OS ante Google y Microsoft; no enlazan ninguna cuenta. Después, cada persona pulsa **Connect**, inicia sesión en su propia cuenta y listo. Las conexiones de una persona no las puede usar otra.
+
 En los pasos, `https://TU-APP` es la dirección de LIFE OS en Vercel. Conecta siempre desde esa dirección: Google y Microsoft rechazan las demás.
 
 **Clave de cifrado:** en Vercel → **Settings → Environment Variables**, crea `CLOUD_COOKIE_SECRET` con un texto aleatorio de 32 caracteres o más (por ejemplo, de tu gestor de contraseñas). Si la cambias, hay que volver a conectar.
 
 **Google** (la misma conexión sirve para Drive, Calendar y Gmail):
-1. En [console.cloud.google.com](https://console.cloud.google.com), con **la misma cuenta de Google que vas a enlazar**, crea un proyecto nuevo.
+1. En [console.cloud.google.com](https://console.cloud.google.com), crea un proyecto nuevo.
 2. **APIs & Services → Library**: activa **Google Drive API**, **Google Calendar API** y **Gmail API**.
-3. **Google Auth Platform → Get started**: en *Audience* elige **Personal**. Así no caduca cada 7 días ni necesita verificación, pero solo sirve para esa cuenta y [no se puede cambiar después](https://support.google.com/cloud/answer/15549945).
+3. **Google Auth Platform → Get started**: en *Audience* elige **External**. No elijas *Personal*: solo serviría para tu cuenta y [no se puede cambiar después](https://support.google.com/cloud/answer/15549945). Completa *Branding*, declara en *Data Access* los permisos `drive.metadata.readonly`, `calendar.readonly`, `calendar.events` y `gmail.readonly`, y luego, en *Audience*, pulsa **Publish app**. En modo *Testing* cada conexión caduca a los 7 días.
 4. **Clients → Create client → Web application**. En *Authorized redirect URIs* agrega `https://TU-APP/api/cloud/google/callback`.
 5. Copia los valores a Vercel como `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
 
-**OneDrive** (cuenta personal):
+**OneDrive** (cuentas personales, de trabajo o de estudio):
 1. En [entra.microsoft.com](https://entra.microsoft.com) → **App registrations → New registration**. Microsoft exige tener un directorio; si no tienes uno, se crea al abrir una cuenta de Azure, que puede pedir tarjeta.
-2. En *Supported account types* elige **Personal accounts only**. En *Redirect URI* elige **Web** y escribe `https://TU-APP/api/cloud/microsoft/callback`.
+2. En *Supported account types* elige **Any Entra ID Tenant + Personal Microsoft accounts**. En *Redirect URI* elige **Web** y escribe `https://TU-APP/api/cloud/microsoft/callback`.
 3. Copia *Application (client) ID* a Vercel como `MICROSOFT_CLIENT_ID`.
 4. **Certificates & secrets → New client secret**: copia el *Value* como `MICROSOFT_CLIENT_SECRET`. Tiene fecha de vencimiento; cuando venza, crea otro.
 
@@ -85,6 +87,8 @@ Después de agregar las variables, haz **Redeploy** en Vercel.
 - Los eventos que nacieron en Google se editan o borran desde LIFE OS uno por uno. Las series completas, los de varios días y los que tienen otros invitados se cambian en Google.
 - Si cambias o borras en Google la copia de un evento de LIFE OS, el calendario muestra lo que diga Google. El registro en Supabase no cambia, así que Overview y Analytics siguen usando el original.
 - Gmail solo queda conectado, con permiso de lectura. Aún no se lee ningún correo.
+
+**Para abrirla a más personas:** mientras Google no verifique la app, al conectar aparece un aviso de "app no verificada" y hay un tope de **100 personas en total**, que no se puede reiniciar. Para pasar de ahí, Google pide [verificar los permisos](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification): página de inicio y política de privacidad en un dominio propio, un video de uso y, por los permisos de Drive y Gmail, una evaluación de seguridad externa cada 12 meses que paga el dueño de la app. En Microsoft, una cuenta de trabajo o estudio puede necesitar el permiso de su administrador. Además, hoy el registro de usuarios nuevos está cerrado en Supabase.
 
 **Desconectar** quita el permiso de ese navegador. Para retirarlo del todo: [cuenta de Google](https://myaccount.google.com/permissions) o [cuenta de Microsoft](https://account.live.com/consent/Manage).
 

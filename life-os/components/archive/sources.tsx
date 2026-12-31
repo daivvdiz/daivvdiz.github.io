@@ -71,7 +71,7 @@ export async function CloudFolderView({ folder, result }: { folder: CloudFolder;
   const connectHref = `/api/cloud/${provider}/connect?${new URLSearchParams({ service, returnTo: here })}`;
 
   if (!configured)
-    return <EmptyState icon={CloudOff} title={`${name} isn't set up yet`} description="LIFE OS needs its access keys in Vercel. The steps are in the README, under “Nubes externas”." />;
+    return <EmptyState icon={CloudOff} title={`${name} isn't set up yet`} description="Whoever runs this LIFE OS turns it on once, with the steps in the README (“Nubes externas”). After that, each person connects their own account with a button." />;
   if (!services.includes(service))
     return (
       <EmptyState icon={Cloud} title={`Connect ${name}`}
