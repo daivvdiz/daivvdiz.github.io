@@ -332,8 +332,11 @@ export function EventChip({ event, goals, compact = false, wrap = false, recurre
         title={event.title}
       >
         <span className={`size-1.5 shrink-0 rounded-full ${wrap ? "mt-1.5" : ""}`} style={{ background: CATEGORY_COLORS[event.category] }} aria-hidden />
-        {!compact && !event.all_day && <span className="shrink-0 tabular-nums text-muted">{event.start_time}</span>}
-        <span className={wrap ? "break-words" : "truncate"}>{event.title}</span>
+        {/* En la semana, con siete columnas, la hora va encima del título */}
+        <span className={`flex min-w-0 gap-x-1.5 ${wrap ? "xl:flex-col" : ""}`}>
+          {!compact && !event.all_day && <span className="shrink-0 tabular-nums text-muted">{event.start_time}</span>}
+          <span className={wrap ? "min-w-0 break-words" : "truncate"}>{event.title}</span>
+        </span>
         {event.recurrence && <Repeat className={`size-3 shrink-0 text-muted ${wrap ? "mt-0.5" : ""}`} aria-label="Repeats" />}
       </button>
       <EventDialog open={open} onOpenChange={setOpen} event={event} defaultDate={event.date} goals={goals} recurrenceReady={recurrenceReady} />

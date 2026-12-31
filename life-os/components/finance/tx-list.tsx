@@ -57,8 +57,8 @@ export function TxList({ txs, refs, today, expected = false }: { txs: Tx[]; refs
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-2 sm:grid-cols-[1fr_10rem_12rem]">
-        <div className="relative">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_10rem_12rem]">
+        <div className="relative col-span-2 sm:col-span-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input aria-label={`Search ${noun}s`} placeholder="Search" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
@@ -96,8 +96,8 @@ export function TxList({ txs, refs, today, expected = false }: { txs: Tx[]; refs
                     </div>
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">{t.description}</p>
-                    <p className="truncate text-[11px] text-muted">
+                    <p className="line-clamp-2 break-words text-sm">{t.description}</p>
+                    <p className="line-clamp-2 break-words text-[11px] text-muted">
                       {TX_TYPES[t.type]} · {detail}{t.imported && " · Imported"}
                     </p>
                   </div>

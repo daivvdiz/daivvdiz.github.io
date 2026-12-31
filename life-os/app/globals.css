@@ -86,6 +86,27 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Una gráfica o tabla ancha no debe estirar su columna y sacar la página de la pantalla */
+@layer base {
+  .grid > * { min-width: 0; }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* iOS hace zoom al tocar un campo con letra de menos de 16px */
+@media (max-width: 767px) and (pointer: coarse) {
+  input, select, textarea { font-size: 16px; }
+}
+
+/* En iOS los campos de fecha ignoran el ancho y se salen de su columna */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"], input[type="time"], input[type="month"] { appearance: none; min-width: 0; }
+  ::-webkit-date-and-time-value { text-align: left; }
+}
+
 ::selection { background: var(--accent-soft); }
 
 :focus-visible {

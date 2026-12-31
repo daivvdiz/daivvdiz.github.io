@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, ChevronLeft, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { TabNav } from "@/components/tab-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NewTxButton, type TxRefs } from "@/components/finance/tx-dialog";
@@ -23,7 +24,6 @@ import { getLastUpdates } from "@/lib/finance/periodic-queries";
 import { obligationKey } from "@/lib/finance/fund-debts";
 import { addMonths } from "@/lib/dates";
 import { formatDay, formatMoney, todayISO } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Finances" };
 export const dynamic = "force-dynamic";
@@ -47,7 +47,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: Rea
   return (
     <Card className="px-4 py-3">
       <p className="text-xs text-muted">{label}</p>
-      <p className="mt-1 truncate text-xl font-semibold tabular-nums">{value}</p>
+      <p className="mt-1 truncate text-lg font-semibold sm:text-xl tabular-nums">{value}</p>
       {hint && <p className="text-[11px] text-muted">{hint}</p>}
     </Card>
   );
@@ -133,16 +133,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
 
       {lastUpdates && <PendingUpdates last={lastUpdates} today={today} />}
 
-      <nav aria-label="Finance sections" className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 rounded-md border border-border p-0.5">
-          {TABS.map((t) => (
-            <Link key={t.key} href={href({ tab: t.key })} aria-current={tab === t.key ? "page" : undefined}
-              className={cn("whitespace-nowrap rounded px-3 py-1.5 text-xs", tab === t.key ? "bg-accent-soft text-foreground" : "text-muted hover:text-foreground")}>
-              {t.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <TabNav label="Finance sections" active={tab} className="mb-4" items={TABS.map((t) => ({ key: t.key, label: t.label, href: href({ tab: t.key }) }))} />
 
       {showMonth && (
         <div className="mb-4 flex items-center gap-2">
@@ -198,7 +189,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: SP 
 
       {tab === "expectations" && (expected.missing ? <MigrationNotice file="20261230000100_expected_transactions.sql" /> : !expected.error && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex-col sm:flex-row">
             <div><CardTitle>Expectations</CardTitle><CardDescription>What you expect this month. Overview compares it with your transactions.</CardDescription></div>
             <CopyExpectedButton month={month} />
           </CardHeader>

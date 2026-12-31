@@ -96,7 +96,7 @@ export function DailyEntryForm({
             <CardDescription>Everything is optional. Tap a number again to clear it.</CardDescription>
           </div>
         </CardHeader>
-        <CardContent className="grid gap-5 md:grid-cols-3">
+        <CardContent className="grid grid-cols-[repeat(auto-fit,minmax(min(15rem,100%),1fr))] gap-5">
           {(["mood", "energy", "stress"] as const).map((k) => (
             <Controller
               key={k}
@@ -344,7 +344,7 @@ export function DailyEntryForm({
         </CardContent>
       </Card>
 
-      <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
+      <div className="sticky bottom-0 -mx-4 flex items-center justify-between gap-2 border-t border-border bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
         {entry ? (
           <ConfirmDialog
             trigger={<Button type="button" variant="ghost"><Trash2 /> Delete entry</Button>}

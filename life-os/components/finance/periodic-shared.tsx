@@ -10,7 +10,7 @@ export function Tile({ label, value, hint, warn }: { label: string; value: strin
   return (
     <Card className="px-4 py-3">
       <p className="text-xs text-muted">{label}</p>
-      <p className={cn("mt-1 truncate text-xl font-semibold tabular-nums", warn && "text-warning")}>{value}</p>
+      <p className={cn("mt-1 truncate text-lg font-semibold sm:text-xl tabular-nums", warn && "text-warning")}>{value}</p>
       {hint && <p className="text-[11px] text-muted">{hint}</p>}
     </Card>
   );

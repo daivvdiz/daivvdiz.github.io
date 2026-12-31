@@ -26,7 +26,7 @@ type Col<T> = { label: string; value: (l: T) => React.ReactNode; text?: boolean 
 function Lines<T extends { id: string; obligation: string; description: string }>({ rows, cols, extra }: { rows: T[]; cols: Col<T>[]; extra?: (l: T) => React.ReactNode }) {
   return (
     <>
-      <div className="hidden overflow-x-auto lg:block">
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="align-bottom text-[11px] text-muted">
@@ -38,7 +38,7 @@ function Lines<T extends { id: string; obligation: string; description: string }
           <tbody className="tabular-nums">
             {rows.map((l) => (
               <tr key={l.id} className="border-t border-border/60">
-                <td className="py-2 pr-3">{l.obligation || "—"}</td>
+                <td className="whitespace-nowrap py-2 pr-3">{l.obligation || "—"}</td>
                 <td className="min-w-36 py-2 pr-3"><span className="break-words">{l.description}</span>{extra?.(l)}</td>
                 {cols.map((c) => <td key={c.label} className={cn("whitespace-nowrap py-2 pl-3", c.text ? "text-left" : "text-right")}>{c.value(l)}</td>)}
               </tr>
@@ -46,13 +46,13 @@ function Lines<T extends { id: string; obligation: string; description: string }
           </tbody>
         </table>
       </div>
-      <ul className="space-y-3 lg:hidden">
+      <ul className="space-y-3 xl:hidden">
         {rows.map((l) => (
           <li key={l.id} className="rounded-md border border-border p-3">
             <p className="break-words text-sm font-medium">{l.description}</p>
             {l.obligation && <p className="text-[11px] text-muted">{l.obligation}</p>}
             {extra?.(l)}
-            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
               {cols.map((c) => (
                 <div key={c.label} className="min-w-0"><dt className="text-[11px] text-muted">{c.label}</dt><dd className="text-sm tabular-nums">{c.value(l)}</dd></div>
               ))}
@@ -161,26 +161,28 @@ export function FundView({ statements, selected, previous, today }: { statements
       <Card>
         <CardHeader><div><CardTitle>History</CardTitle><CardDescription>Open a month to see or edit it.</CardDescription></div></CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[26rem] text-sm">
+          <table className="w-full text-sm sm:min-w-[26rem]">
             <thead>
               <tr className="text-right text-[11px] text-muted">
-                <th className="py-1 text-left font-normal">Month</th><th className="py-1 font-normal">Savings</th><th className="py-1 font-normal">Change</th>
-                <th className="py-1 font-normal">Credits</th><th className="py-1 font-normal">Change</th>
+                <th className="py-1 text-left font-normal">Month</th><th className="py-1 font-normal">Savings</th><th className="hidden py-1 font-normal sm:table-cell">Change</th>
+                <th className="py-1 font-normal">Credits</th><th className="hidden py-1 font-normal sm:table-cell">Change</th>
               </tr>
             </thead>
             <tbody className="text-right tabular-nums">
               {statements.map((s, i) => {
                 const p = statements[i + 1];
+                const savings = <Change value={p ? savingsTotal(s) - savingsTotal(p) : null} goodUp />;
+                const credits = <Change value={p ? creditsTotal(s) - creditsTotal(p) : null} goodUp={false} />;
                 return (
                   <tr key={s.id} className={cn("border-t border-border/60", s.id === selected.id && "bg-accent-soft")}>
                     <td className="whitespace-nowrap py-2 text-left">
                       <Link href={i === 0 ? "/finances/fund" : `/finances/fund?month=${s.month.slice(0, 7)}`} aria-current={s.id === selected.id ? "true" : undefined}
                         className="underline-offset-4 hover:underline">{formatDay(s.month, "MMM yyyy")}</Link>
                     </td>
-                    <td className="py-2 pl-3">{formatMoney(savingsTotal(s))}</td>
-                    <td className="py-2 pl-3 text-xs"><Change value={p ? savingsTotal(s) - savingsTotal(p) : null} goodUp /></td>
-                    <td className="py-2 pl-3">{formatMoney(creditsTotal(s))}</td>
-                    <td className="py-2 pl-3 text-xs"><Change value={p ? creditsTotal(s) - creditsTotal(p) : null} goodUp={false} /></td>
+                    <td className="py-2 pl-3">{formatMoney(savingsTotal(s))}<span className="block text-[11px] sm:hidden">{savings}</span></td>
+                    <td className="hidden py-2 pl-3 text-xs sm:table-cell">{savings}</td>
+                    <td className="py-2 pl-3">{formatMoney(creditsTotal(s))}<span className="block text-[11px] sm:hidden">{credits}</span></td>
+                    <td className="hidden py-2 pl-3 text-xs sm:table-cell">{credits}</td>
                   </tr>
                 );
               })}

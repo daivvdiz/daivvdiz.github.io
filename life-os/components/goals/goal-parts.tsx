@@ -145,9 +145,9 @@ export function Milestones({ goal, today }: { goal: Goal; today: string }) {
         </>
       )}
       <div className="flex flex-wrap gap-2">
-        <Input aria-label="New milestone" placeholder="New milestone" className="min-w-0 flex-1" value={title} maxLength={200}
+        <Input aria-label="New milestone" placeholder="New milestone" className="min-w-0 flex-1 basis-full sm:basis-0" value={title} maxLength={200}
           onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), add())} />
-        <Input aria-label="New milestone date (optional)" type="date" className="w-40" value={due} onChange={(e) => setDue(e.target.value)} />
+        <Input aria-label="New milestone date (optional)" type="date" className="min-w-0 flex-1 sm:w-40 sm:flex-none" value={due} onChange={(e) => setDue(e.target.value)} />
         <Button variant="secondary" onClick={add} disabled={pending || !title.trim()}><Plus /> Add</Button>
       </div>
     </div>

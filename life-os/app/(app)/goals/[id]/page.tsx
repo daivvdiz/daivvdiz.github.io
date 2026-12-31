@@ -50,7 +50,7 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
           </p>
           {tt && <p className="text-xs text-muted">{tt}</p>}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <StatusSelect goal={goal} />
           <GoalButton goal={goal} habits={habitOptions} today={today} variant="secondary" size="sm" />
           <DeleteGoalButton goal={goal} />
