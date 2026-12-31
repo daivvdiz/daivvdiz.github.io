@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { TabNav } from "@/components/tab-nav";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SleepChart } from "@/components/mental/charts";
@@ -18,7 +19,6 @@ import { getExams } from "@/lib/study/queries";
 import { ACTIVITY_TYPES } from "@/lib/physical/schema";
 import { addDays } from "@/lib/dates";
 import { formatDay, formatDuration, formatNumber, todayISO } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Training" };
 export const dynamic = "force-dynamic";
@@ -69,16 +69,7 @@ export default async function PhysicalPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Training" description="Physical and study training: sessions, progression, mock exams, body measurements and optional nutrition." />
 
-      <nav aria-label="Training sections" className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 rounded-md border border-border p-0.5">
-          {TABS.map((t) => (
-            <Link key={t.key} href={href(t.key)} aria-current={tab === t.key ? "page" : undefined}
-              className={cn("whitespace-nowrap rounded px-3 py-1.5 text-xs", tab === t.key ? "bg-accent-soft text-foreground" : "text-muted hover:text-foreground")}>
-              {t.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <TabNav label="Training sections" active={tab} items={TABS.map((t) => ({ key: t.key, label: t.label, href: href(t.key) }))} />
 
       {(d.error || st.error) && (
         <Card className="mb-5 flex items-center gap-2 border-danger/40 px-4 py-3 text-sm">

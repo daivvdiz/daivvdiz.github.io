@@ -60,7 +60,7 @@ export function ProductTable({ products }: { products: ProductStats[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="relative block min-w-0 flex-1 sm:max-w-xs">
+        <label className="relative block min-w-0 flex-1 basis-full sm:max-w-xs sm:basis-0">
           <span className="sr-only">Search products</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product" className="h-8 pl-9" />
@@ -76,7 +76,26 @@ export function ProductTable({ products }: { products: ProductStats[] }) {
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-border">
+      <ul className="divide-y divide-border rounded-md border border-border tabular-nums lg:hidden">
+        {rows.map((p) => (
+          <li key={p.id} className={cn("flex items-start gap-2 px-3 py-2", sel?.id === p.id && "bg-accent-soft")}>
+            <button type="button" onClick={() => setSelId(sel?.id === p.id ? null : p.id)} aria-pressed={sel?.id === p.id} className="min-w-0 flex-1 text-left">
+              <span className="block break-words text-sm">{p.name}</span>
+              <span className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm sm:grid-cols-4">
+                <span><span className="block text-[11px] text-muted">Avg price</span><span className="font-medium">{formatMoney(p.avgPrice)}</span></span>
+                <span><span className="block text-[11px] text-muted">Last price</span>{formatMoney(p.lastPrice)}</span>
+                <span><span className="block text-[11px] text-muted">Change</span><Change p={p} /></span>
+                <span><span className="block text-[11px] text-muted">Min – max</span>{p.minPrice === p.maxPrice ? formatMoney(p.minPrice) : `${formatMoney(p.minPrice)} – ${formatMoney(p.maxPrice)}`}</span>
+              </span>
+              <span className="mt-1.5 block text-[11px] text-muted">Bought {p.purchases}× · last {formatDay(p.lastDate)}</span>
+            </button>
+            <Button size="icon" variant="ghost" className="size-7" aria-label={`Rename ${p.name}`} onClick={() => ed.setEditing(p)}><Pencil /></Button>
+          </li>
+        ))}
+        {!rows.length && <li className="px-3 py-4 text-center text-sm text-muted">No products match &quot;{q}&quot;.</li>}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded-md border border-border lg:block">
         <table className="w-full min-w-[46rem] text-sm">
           <thead>
             <tr className="border-b border-border text-left text-[11px] text-muted">

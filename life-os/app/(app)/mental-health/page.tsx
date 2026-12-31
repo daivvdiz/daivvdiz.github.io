@@ -83,11 +83,11 @@ export default async function MentalHealthPage({ searchParams }: { searchParams:
           <input type="hidden" name="period" value="custom" />
           <label className="space-y-1 text-[11px] text-muted">
             From
-            <Input type="date" name="from" defaultValue={period.from} max={today} className="h-8 w-36" required />
+            <Input type="date" name="from" defaultValue={period.from} max={today} className="h-8 w-[8.25rem] sm:w-36" required />
           </label>
           <label className="space-y-1 text-[11px] text-muted">
             To
-            <Input type="date" name="to" defaultValue={period.to} max={today} className="h-8 w-36" required />
+            <Input type="date" name="to" defaultValue={period.to} max={today} className="h-8 w-[8.25rem] sm:w-36" required />
           </label>
           <Button type="submit" size="sm" variant={period.key === "custom" ? "default" : "secondary"}>Apply</Button>
         </form>

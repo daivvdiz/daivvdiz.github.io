@@ -20,9 +20,18 @@ export function AppSidebar({ name, email }: Props) {
   const [groups, setGroups] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem("lifeos-sidebar") === "collapsed");
-    } catch {}
+    // Si no lo has elegido a mano, el menú va plegado en pantallas medianas (tablet en vertical).
+    const narrow = window.matchMedia("(max-width: 1023px)");
+    const sync = () => {
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem("lifeos-sidebar");
+      } catch {}
+      setCollapsed(saved ? saved === "collapsed" : narrow.matches);
+    };
+    sync();
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
   }, []);
   useEffect(() => setMobileOpen(false), [pathname]);
 
@@ -52,7 +61,7 @@ export function AppSidebar({ name, email }: Props) {
                 aria-current={active ? "page" : undefined}
                 title={compact ? m.label : undefined}
                 className={cn(
-                  "group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
+                  "group relative flex h-9 items-center gap-3 pointer-coarse:h-10 rounded-md px-2.5 text-sm transition-colors",
                   active ? "bg-accent-soft text-foreground" : "text-muted hover:bg-card hover:text-foreground",
                   compact && "justify-center px-0",
                   m.children && !compact && "pr-10",
@@ -65,7 +74,7 @@ export function AppSidebar({ name, email }: Props) {
               {m.children && !compact && (
                 <button type="button" aria-expanded={expanded} aria-label={`${expanded ? "Collapse" : "Expand"} ${m.label}`}
                   onClick={() => setGroups((g) => ({ ...g, [m.href]: !expanded }))}
-                  className="absolute right-0 top-0 flex h-9 w-9 items-center justify-center rounded-md text-muted hover:text-foreground">
+                  className="absolute right-0 top-0 flex h-9 w-9 items-center justify-center rounded-md text-muted hover:text-foreground pointer-coarse:h-10 pointer-coarse:w-10">
                   <ChevronDown className={cn("size-4 transition-transform", !expanded && "-rotate-90")} aria-hidden />
                 </button>
               )}
@@ -78,7 +87,7 @@ export function AppSidebar({ name, email }: Props) {
                   return (
                     <li key={c.href}>
                       <Link href={c.href} aria-current={on ? "page" : undefined} title={compact ? c.label : undefined}
-                        className={cn("flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors",
+                        className={cn("flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] pointer-coarse:h-10 transition-colors",
                           on ? "text-foreground" : "text-muted hover:bg-card hover:text-foreground", compact && "justify-center px-0")}>
                         {compact ? <ChildIcon className={cn("size-3.5", on && "text-accent")} aria-hidden /> : (
                           <><span className={cn("min-w-0 flex-1 truncate", on && "font-medium")}>{c.label}</span>
@@ -125,7 +134,7 @@ export function AppSidebar({ name, email }: Props) {
     <>
       {/* Barra superior en móvil */}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur md:hidden">
-        <button onClick={() => setMobileOpen(true)} className="rounded-md p-1.5 text-muted hover:text-foreground" aria-label="Open menu">
+        <button onClick={() => setMobileOpen(true)} className="-ml-2 rounded-md p-2.5 text-muted hover:text-foreground" aria-label="Open menu">
           <Menu className="size-5" />
         </button>
         <span className="text-sm font-semibold tracking-wide">LIFE OS</span>
@@ -135,10 +144,10 @@ export function AppSidebar({ name, email }: Props) {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button className="absolute inset-0 bg-black/60" onClick={() => setMobileOpen(false)} aria-label="Close menu" />
-          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-border bg-surface">
+          <aside className="absolute inset-y-0 left-0 flex w-72 flex-col border-r border-border bg-surface pb-[env(safe-area-inset-bottom)]">
             <div className="flex h-14 items-center justify-between px-4">
               <span className="text-sm font-semibold tracking-wide">LIFE OS</span>
-              <button onClick={() => setMobileOpen(false)} className="rounded-md p-1.5 text-muted hover:text-foreground" aria-label="Close menu">
+              <button onClick={() => setMobileOpen(false)} className="-mr-2 rounded-md p-2.5 text-muted hover:text-foreground" aria-label="Close menu">
                 <X className="size-5" />
               </button>
             </div>

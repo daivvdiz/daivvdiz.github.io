@@ -85,11 +85,11 @@ export function WeekView({
 }) {
   const byDay = groupByDay(events);
   return (
-    <div className="grid gap-2 md:grid-cols-7">
+    <div className="grid gap-2 xl:grid-cols-7">
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         return (
-          <div key={d} className={cn("rounded-lg border border-border bg-card p-2 md:min-h-64", d === today && "border-accent/60")}>
+          <div key={d} className={cn("rounded-lg border border-border bg-card p-2 xl:min-h-64", d === today && "border-accent/60")}>
             <div className="mb-2 flex items-center justify-between">
               <Link href={hrefForDay(d)} className="text-sm hover:text-accent">
                 <span className="capitalize text-muted">{formatDay(d, "EEE")}</span> <span className="font-medium tabular-nums">{Number(d.slice(8))}</span>

@@ -146,7 +146,7 @@ function UpdateButton({ entries, usage }: { entries: DictionaryEntry[]; usage: M
           <ul className="divide-y divide-border rounded-md border border-border">
             {changes.map(({ e, u }) => (
               <li key={e.id} className="px-3 py-2">
-                <p className="truncate text-sm">{e.description}</p>
+                <p className="line-clamp-2 break-words text-sm">{e.description}</p>
                 <p className="text-[11px] text-muted">
                   {txs(u.pending)}: {[
                     u.descriptions && `description in ${u.descriptions}`, u.categories && `category in ${u.categories}`, u.payments && `payment method in ${u.payments}`,
@@ -209,8 +209,8 @@ export function DictionaryView({ entries, usage, groups, categories }: {
                   <li key={e.id}>
                     <button type="button" onClick={() => edit({ entry: e })} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm">{e.description}</span>
-                        <span className="block truncate text-[11px] text-muted">
+                        <span className="line-clamp-2 break-words text-sm">{e.description}</span>
+                        <span className="line-clamp-2 break-words text-[11px] text-muted">
                           {[TX_TYPES[e.type], catName.get(e.category_id ?? "") ?? "Category not set", e.payment_method ?? "Payment method not set"].join(" · ")}
                         </span>
                       </span>
@@ -251,7 +251,7 @@ export function DictionaryView({ entries, usage, groups, categories }: {
               {shown.map((g) => (
                 <li key={`${g.type}:${g.key}`} className="flex items-center gap-3 px-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">{g.description}</p>
+                    <p className="line-clamp-2 break-words text-sm">{g.description}</p>
                     <p className="text-[11px] text-muted">
                       {[
                         TX_TYPES[g.type],

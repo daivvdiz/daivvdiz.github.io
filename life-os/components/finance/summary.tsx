@@ -29,8 +29,8 @@ export function CategoryBars({ rows, compare = false }: { rows: { name: string; 
       <ul className="space-y-2.5">
         {rows.map((r) => (
           <li key={r.name}>
-            <div className="flex items-baseline justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate">{r.name}</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
+              <span className="min-w-0 break-words">{r.name}</span>
               <span className="shrink-0 tabular-nums">
                 {formatMoney(r.amount)} <span className="text-xs text-muted">· {total ? Math.round((r.amount / total) * 100) : 0}% · {r.n} {r.n === 1 ? "transaction" : "transactions"}</span>
               </span>

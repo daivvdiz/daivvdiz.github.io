@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { TabNav } from "@/components/tab-nav";
 import { Card, CardContent } from "@/components/ui/card";
 import { NewTripButton, TripList } from "@/components/market/trips";
 import { ProductTable } from "@/components/market/products";
@@ -10,7 +10,6 @@ import { getPrefs } from "@/lib/profile/get";
 import { getMarket } from "@/lib/market/queries";
 import { productStats, tripTotal } from "@/lib/market/schema";
 import { formatDay, formatMoney, monthRange, todayISO } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Market" };
 export const dynamic = "force-dynamic";
@@ -80,16 +79,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
             <Stat label="Products" value={String(products.length)} detail={compared ? `${up} of ${compared} went up last time` : "Prices compare from the 2nd purchase"} />
           </div>
 
-          <nav aria-label="Market sections" className="-mx-4 mb-5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-            <div className="flex w-max gap-1 rounded-md border border-border p-0.5">
-              {TABS.map((t) => (
-                <Link key={t.key} href={href(t.key)} aria-current={tab === t.key ? "page" : undefined}
-                  className={cn("whitespace-nowrap rounded px-3 py-1.5 text-xs", tab === t.key ? "bg-accent-soft text-foreground" : "text-muted hover:text-foreground")}>
-                  {t.label}
-                </Link>
-              ))}
-            </div>
-          </nav>
+          <TabNav label="Market sections" active={tab} items={TABS.map((t) => ({ key: t.key, label: t.label, href: href(t.key) }))} />
 
           <Card>
             <CardContent className="pt-5">

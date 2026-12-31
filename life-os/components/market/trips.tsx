@@ -15,6 +15,14 @@ import { TripDialog } from "./trip-dialog";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Diferencia entre el precio pagado y el promedio del producto. */
+function VsAvg({ item, product }: { item: Trip["items"][number]; product?: ProductStats }) {
+  const diff = product && product.purchases > 1 ? item.unit_price - product.avgPrice : null;
+  if (diff == null) return <span className="text-muted">—</span>;
+  if (Math.round(diff) === 0) return <span className="text-muted">=</span>;
+  return <span className={diff > 0 ? "text-danger" : "text-success"}>{diff > 0 ? "+" : "−"}{formatMoney(Math.abs(diff))}</span>;
+}
+
 export function NewTripButton({ today, products, size = "sm" }: { today: string; products: ProductStats[]; size?: "sm" | "default" }) {
   const [open, setOpen] = useState(false);
   return (
@@ -53,7 +61,7 @@ export function TripList({ trips, today, products }: { trips: Trip[]; today: str
                   className="flex min-w-0 flex-1 items-center gap-2 text-left">
                   <ChevronDown className={cn("size-4 shrink-0 text-muted transition-transform", !open && "-rotate-90")} aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm">{formatDay(t.trip_date)}{t.store && <span className="text-muted"> · {t.store}</span>}</span>
+                    <span className="block break-words text-sm">{formatDay(t.trip_date)}{t.store && <span className="text-muted"> · {t.store}</span>}</span>
                     <span className="block text-[11px] text-muted">{plural(t.items.length, "product", "products")} · {formatNumber(units, 2)} units</span>
                   </span>
                   <span className="text-sm font-medium tabular-nums">{formatMoney(tripTotal(t))}</span>
@@ -72,7 +80,21 @@ export function TripList({ trips, today, products }: { trips: Trip[]; today: str
               {open && (
                 <div className="border-t border-border bg-surface/50 px-3 py-2">
                   {t.notes && <p className="mb-2 whitespace-pre-line break-words text-xs text-muted">{t.notes}</p>}
-                  <div className="overflow-x-auto">
+                  <ul className="divide-y divide-border/60 text-sm tabular-nums sm:hidden">
+                    {t.items.map((i) => (
+                      <li key={i.id} className="flex items-baseline gap-3 py-1.5">
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words">{i.name}</span>
+                          <span className="block text-[11px] text-muted">
+                            {formatNumber(i.quantity, 3)} × {formatMoney(i.unit_price)} · <VsAvg item={i} product={priceOf.get(i.product_id)} /> vs avg
+                          </span>
+                        </span>
+                        <span>{formatMoney(lineTotal(i))}</span>
+                      </li>
+                    ))}
+                    <li className="flex justify-between py-1.5 font-medium"><span>Total</span><span>{formatMoney(tripTotal(t))}</span></li>
+                  </ul>
+                  <div className="hidden overflow-x-auto sm:block">
                     <table className="w-full min-w-[30rem] text-sm">
                       <thead>
                         <tr className="text-left text-[11px] text-muted">
@@ -85,16 +107,12 @@ export function TripList({ trips, today, products }: { trips: Trip[]; today: str
                       </thead>
                       <tbody className="tabular-nums">
                         {t.items.map((i) => {
-                          const p = priceOf.get(i.product_id);
-                          const diff = p && p.purchases > 1 ? i.unit_price - p.avgPrice : null;
                           return (
                             <tr key={i.id} className="border-t border-border/60">
                               <td className="py-1.5 pr-2 break-words">{i.name}</td>
                               <td className="py-1.5 text-right">{formatNumber(i.quantity, 3)}</td>
                               <td className="py-1.5 text-right">{formatMoney(i.unit_price)}</td>
-                              <td className={cn("py-1.5 text-right text-xs", diff == null || Math.round(diff) === 0 ? "text-muted" : diff > 0 ? "text-danger" : "text-success")}>
-                                {diff == null ? "—" : Math.round(diff) === 0 ? "=" : `${diff > 0 ? "+" : "−"}${formatMoney(Math.abs(diff))}`}
-                              </td>
+                              <td className="py-1.5 text-right text-xs"><VsAvg item={i} product={priceOf.get(i.product_id)} /></td>
                               <td className="py-1.5 text-right">{formatMoney(lineTotal(i))}</td>
                             </tr>
                           );

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Info } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { TabNav } from "@/components/tab-nav";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,7 +38,7 @@ function Stat({ label, value, detail }: { label: string; value: string; detail?:
   return (
     <Card className="px-4 py-3">
       <p className="text-xs text-muted">{label}</p>
-      <p className="text-xl font-semibold tabular-nums">{value}</p>
+      <p className="text-lg font-semibold tabular-nums sm:text-xl">{value}</p>
       {detail && <p className="text-[11px] text-muted">{detail}</p>}
     </Card>
   );
@@ -73,16 +74,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
     <>
       <PageHeader title="Life analytics" description="How your life has changed according to your own entries. You decide what it means." />
 
-      <nav aria-label="Analytics sections" className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 rounded-md border border-border p-0.5">
-          {TABS.map((t) => (
-            <Link key={t.key} href={tabHref(t.key)} aria-current={tab === t.key ? "page" : undefined}
-              className={cn("whitespace-nowrap rounded px-3 py-1.5 text-xs", tab === t.key ? "bg-accent-soft text-foreground" : "text-muted hover:text-foreground")}>
-              {t.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
+      <TabNav label="Analytics sections" active={tab} className="mb-4" items={TABS.map((t) => ({ key: t.key, label: t.label, href: tabHref(t.key) }))} />
 
       {usesPeriod && (
         <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -97,8 +89,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           <form action="/analytics" className="flex flex-wrap items-end gap-2">
             {tab !== "personal" && <input type="hidden" name="tab" value={tab} />}
             <input type="hidden" name="period" value="custom" />
-            <label className="space-y-1 text-[11px] text-muted">From<Input type="date" name="from" defaultValue={period.from} max={today} className="h-8 w-36" required /></label>
-            <label className="space-y-1 text-[11px] text-muted">To<Input type="date" name="to" defaultValue={period.to} max={today} className="h-8 w-36" required /></label>
+            <label className="space-y-1 text-[11px] text-muted">From<Input type="date" name="from" defaultValue={period.from} max={today} className="h-8 w-[8.25rem] sm:w-36" required /></label>
+            <label className="space-y-1 text-[11px] text-muted">To<Input type="date" name="to" defaultValue={period.to} max={today} className="h-8 w-[8.25rem] sm:w-36" required /></label>
             <Button type="submit" size="sm" variant={period.key === "custom" ? "default" : "secondary"}>Apply</Button>
           </form>
         </div>

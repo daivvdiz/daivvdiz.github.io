@@ -13,10 +13,10 @@ type Overview = Awaited<ReturnType<typeof import("@/lib/overview/queries").getOv
 function Metric({ icon: Icon, label, value, hint }: { icon: typeof Smile; label: string; value: string; hint?: string }) {
   return (
     <div className="flex items-start gap-3">
-      <Icon className="mt-0.5 size-4 text-muted" aria-hidden />
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
       <div className="min-w-0">
         <p className="text-xs text-muted">{label}</p>
-        <p className="truncate text-sm font-medium">{value}</p>
+        <p className="line-clamp-2 break-words text-sm font-medium">{value}</p>
         {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
     </div>

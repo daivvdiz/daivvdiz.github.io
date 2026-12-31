@@ -79,7 +79,7 @@ export function LifeRadar({ assessments, today }: { assessments: LifeAssessment[
             </div>
             <div className="h-80 w-full" role="img" aria-label="Radar chart of your six life dimensions">
               <ResponsiveContainer>
-                <RadarChart data={data} outerRadius="78%">
+                <RadarChart data={data} outerRadius="68%">
                   <PolarGrid stroke="var(--border)" />
                   <PolarAngleAxis dataKey="dimension" tick={{ fill: "var(--muted)", fontSize: 12 }} />
                   <PolarRadiusAxis domain={[0, 10]} tickCount={6} tick={false} axisLine={false} />

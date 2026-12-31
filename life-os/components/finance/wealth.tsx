@@ -96,7 +96,7 @@ export function AssetsList({ assets, today }: { assets: Asset[]; today: string }
           {assets.map((a) => (
             <li key={a.id} className="flex items-center gap-2 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">{a.name}</p>
+                <p className="line-clamp-2 break-words text-sm">{a.name}</p>
                 <p className="text-[11px] text-muted">{ASSET_KINDS[a.kind as keyof typeof ASSET_KINDS] ?? a.kind ?? "Asset"} · value as of {formatDay(a.valued_on)}</p>
               </div>
               <span className="shrink-0 text-sm tabular-nums">{formatMoney(a.value)}</span>
