@@ -6,19 +6,27 @@ import { Button } from "@/components/ui/button";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { AppearanceSettings } from "@/components/settings/appearance";
 import { DataImport } from "@/components/settings/data-import";
+import { GoogleServices } from "@/components/settings/google-services";
+import { CloudNotice } from "@/components/calendar/google-status";
+import { getGoogleServices } from "@/lib/cloud/oauth";
+import { getGmailAddress } from "@/lib/google/gmail";
 import { getUser } from "@/lib/supabase/server";
 import type { ProfileInput } from "@/lib/profile/schema";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ cloud?: string }> }) {
+  const { cloud } = await searchParams;
   const { supabase, user } = await getUser();
   const { data: p } = await supabase
     .from("profiles")
     .select("full_name, timezone, currency, week_starts_on, default_period, theme, accent_color")
     .eq("id", user!.id)
     .maybeSingle();
+
+  const google = await getGoogleServices();
+  const gmailAddress = google.services.includes("gmail") ? await getGmailAddress() : null;
 
   const initial: ProfileInput = {
     full_name: p?.full_name ?? "",
@@ -31,6 +39,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader title="Settings" description="Your profile, appearance and control over your data." />
+      <CloudNotice result={cloud} />
       <div className="space-y-4">
         <Card>
           <CardHeader><div><CardTitle>Profile and preferences</CardTitle><CardDescription>Language: English. Metric system.</CardDescription></div></CardHeader>
@@ -42,6 +51,11 @@ export default async function SettingsPage() {
           <CardContent>
             <AppearanceSettings theme={p?.theme === "light" ? "light" : "dark"} accent={p?.accent_color ?? "violet"} />
           </CardContent>
+        </Card>
+
+        <Card id="google" className="scroll-mt-6">
+          <CardHeader><CardTitle>Google</CardTitle></CardHeader>
+          <CardContent><GoogleServices configured={google.configured} connected={google.services} gmailAddress={gmailAddress} /></CardContent>
         </Card>
 
         <Card id="datos" className="scroll-mt-6">
