@@ -8,9 +8,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { EventChip, NewEventButton } from "@/components/calendar/event-dialog";
 import { MonthView, WeekView } from "@/components/calendar/views";
 import { DailyEntryForm } from "@/components/calendar/daily-entry-form";
+import { getGoogleServices } from "@/lib/cloud/oauth";
 import { getUser } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/profile/get";
 import { getCalendarData, getDayEntry, getGoalOptions, getTagNames } from "@/lib/calendar/queries";
+import { withGoogleEvents } from "@/lib/google/calendar";
+import { CloudNotice, GoogleCalendarStatus } from "@/components/calendar/google-status";
 import { addDays, addMonths, isISODate, visibleRange } from "@/lib/dates";
 import { formatDay, todayISO } from "@/lib/format";
 import { CATEGORY_COLORS, EVENT_CATEGORIES } from "@/lib/types";
@@ -20,8 +23,11 @@ import { CalendarDays } from "lucide-react";
 export const metadata: Metadata = { title: "Calendar & journal" };
 export const dynamic = "force-dynamic";
 
+/** Filtro de los eventos que nacieron en Google (no tienen categoría de LIFE OS). */
+const GOOGLE = "google";
+
 type View = "month" | "week" | "day";
-type SP = Promise<{ view?: string; date?: string; cats?: string }>;
+type SP = Promise<{ view?: string; date?: string; cats?: string; cloud?: string }>;
 
 export default async function CalendarPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
@@ -31,7 +37,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
 
   const view: View = sp.view === "week" || sp.view === "day" ? sp.view : "month";
   const date = isISODate(sp.date) ? sp.date : today;
-  const cats = (sp.cats ?? "").split(",").filter((c) => c in EVENT_CATEGORIES);
+  const cats = (sp.cats ?? "").split(",").filter((c) => c in EVENT_CATEGORIES || c === GOOGLE);
   const range = visibleRange(view, date, prefs.weekStartsOn);
 
   const href = (p: { view?: View; date?: string; cats?: string[] }) => {
@@ -45,13 +51,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
   const hrefForDay = (d: string) => href({ view: "day", date: d });
 
   const [cal, goals, dayEntry, tagNames] = await Promise.all([
-    getCalendarData(supabase, range, prefs.timeZone, cats.length ? cats : null),
+    getCalendarData(supabase, range, prefs.timeZone, null),
     getGoalOptions(supabase),
     view === "day" ? getDayEntry(supabase, date) : Promise.resolve(null),
     view === "day" ? getTagNames(supabase) : Promise.resolve([]),
   ]);
-  // Para enlazar eventos a la entrada del día se muestran todos, sin filtro de categoría.
-  const dayEventsAll = view === "day" && cats.length ? (await getCalendarData(supabase, range, prefs.timeZone, null)).events : cal.events;
+  const [google, googleServices] = await Promise.all([withGoogleEvents(supabase, cal.events, range, prefs.timeZone), getGoogleServices()]);
+  const events = cats.length ? google.events.filter((e) => cats.includes(e.google ? GOOGLE : e.category)) : google.events;
+  // Para enlazar eventos a la entrada del día se muestran todos los de la app, sin filtro de categoría.
+  const dayEventsAll = google.events.filter((e) => !e.google);
 
   const step = (dir: 1 | -1) =>
     view === "month" ? addMonths(date, dir) : addDays(date, view === "week" ? 7 * dir : dir);
@@ -96,12 +104,12 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
       </div>
 
       <div className="mb-4 flex flex-wrap gap-1.5" aria-label="Filter by category">
-        {Object.entries(EVENT_CATEGORIES).map(([k, l]) => {
+        {[...Object.entries(EVENT_CATEGORIES), ...(google.connected ? [[GOOGLE, "Google"]] : [])].map(([k, l]) => {
           const on = cats.includes(k);
           return (
             <Link key={k} href={href({ cats: on ? cats.filter((c) => c !== k) : [...cats, k] })} aria-pressed={on}
               className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs", on ? "border-accent bg-accent-soft" : "border-border text-muted hover:text-foreground")}>
-              <span className="size-1.5 rounded-full" style={{ background: CATEGORY_COLORS[k] }} aria-hidden /> {l}
+              <span className="size-1.5 rounded-full" style={{ background: CATEGORY_COLORS[k] ?? "var(--muted)" }} aria-hidden /> {l}
             </Link>
           );
         })}
@@ -110,11 +118,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
 
       {cal.error && <p role="alert" className="mb-4 text-sm text-danger">Couldn't load the calendar. Please try again.</p>}
 
+      <CloudNotice result={sp.cloud} />
+      <GoogleCalendarStatus configured={googleServices.configured} connected={google.connected} canWrite={google.canWrite} error={google.error} returnTo={href({})} />
+
       {view === "month" && (
-        <MonthView days={range.days} month={date} today={today} events={cal.events} summaries={cal.days} goals={goals} hrefForDay={hrefForDay} weekStartsOn={prefs.weekStartsOn} recurrenceReady={cal.recurrenceReady} />
+        <MonthView days={range.days} month={date} today={today} events={events} summaries={cal.days} goals={goals} hrefForDay={hrefForDay} weekStartsOn={prefs.weekStartsOn} recurrenceReady={cal.recurrenceReady} />
       )}
       {view === "week" && (
-        <WeekView days={range.days} today={today} events={cal.events} summaries={cal.days} goals={goals} hrefForDay={hrefForDay} recurrenceReady={cal.recurrenceReady} />
+        <WeekView days={range.days} today={today} events={events} summaries={cal.days} goals={goals} hrefForDay={hrefForDay} recurrenceReady={cal.recurrenceReady} />
       )}
       {view === "day" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
@@ -124,11 +135,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: SP 
           <Card className="order-1 h-fit lg:sticky lg:top-6 lg:order-2">
             <CardHeader><CardTitle>Events this day</CardTitle></CardHeader>
             <CardContent>
-              {cal.events.length === 0 ? (
+              {events.length === 0 ? (
                 <EmptyState icon={CalendarDays} title="No events" action={<NewEventButton date={date} goals={goals} label="Add event" variant="secondary" recurrenceReady={cal.recurrenceReady} />} />
               ) : (
                 <div className="space-y-1">
-                  {cal.events.map((e) => (
+                  {events.map((e) => (
                     <div key={e.key}>
                       <EventChip event={e} goals={goals} wrap recurrenceReady={cal.recurrenceReady} />
                       {(e.all_day || e.end_time || e.location) && (

@@ -66,7 +66,7 @@ export function MonthView({
               {(list.length > 0 || summaries.has(d)) && (
                 <Link href={hrefForDay(d)} className="flex items-center gap-0.5 px-1 sm:hidden" aria-label={`${list.length} ${list.length === 1 ? "event" : "events"}${summaries.has(d) ? ", with entry" : ""}`}>
                   {summaries.has(d) && <BookOpen className="size-3 text-muted" aria-hidden />}
-                  {list.slice(0, 3).map((e) => <span key={e.key} className="size-1.5 rounded-full" style={{ background: CATEGORY_COLORS[e.category] }} />)}
+                  {list.slice(0, 3).map((e) => <span key={e.key} className="size-1.5 rounded-full" style={{ background: e.google?.color ?? CATEGORY_COLORS[e.category] }} />)}
                 </Link>
               )}
             </div>

@@ -11,6 +11,7 @@ import {
   type BodyInput, type ExerciseInput, type Measure, type NutritionInput, type WorkoutInput,
 } from "./schema";
 import { isImportMarker } from "./markers";
+import { pushEvents } from "@/lib/google/calendar";
 
 type Result = { ok: true } | { ok: false; error: string };
 const uuid = z.string().uuid();
@@ -94,7 +95,9 @@ export async function saveWorkout(input: WorkoutInput, id?: string): Promise<Res
 
   if (!id && v.add_to_calendar) {
     const { timeZone } = await getPrefs(supabase, user.id);
-    await supabase.from("calendar_events").insert({
+    const eventId = crypto.randomUUID();
+    const ev = await supabase.from("calendar_events").insert({
+      id: eventId,
       user_id: user.id,
       title: WORKOUT_TYPES[v.activity_type] ?? "Workout",
       category: "fitness",
@@ -103,6 +106,7 @@ export async function saveWorkout(input: WorkoutInput, id?: string): Promise<Res
       all_day: true,
       workout_id: workoutId,
     });
+    if (!ev.error) await pushEvents(supabase, [eventId], timeZone);
   }
   return done();
 }
