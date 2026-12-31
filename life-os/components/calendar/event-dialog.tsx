@@ -16,10 +16,13 @@ import { eventSchema, type EventInput } from "@/lib/calendar/schema";
 import { deleteEvent, saveEvent, type Scope } from "@/lib/calendar/actions";
 import { countBefore, describe, FREQS, presetKey, presets, WEEKDAY_FULL, WEEKDAY_LETTERS, type Recurrence } from "@/lib/calendar/recurrence";
 import { isISODate, weekday } from "@/lib/dates";
+import { GoogleEventDialog } from "./google-event-dialog";
 import { cn } from "@/lib/utils";
 import type { CalEvent } from "@/lib/calendar/queries";
 
 export type GoalOption = { id: string; title: string };
+
+const DELETE_WARNING = "Deleted in LIFE OS, but Google Calendar couldn't be updated.";
 
 type ScopeAction = { kind: "save"; values: EventInput } | { kind: "delete" };
 
@@ -117,8 +120,9 @@ export function EventDialog({
   const opts = isISODate(date) ? presets(date) : presets(defaultDate);
   const errs = formState.errors;
 
-  const finish = (msg: string) => {
-    toast.success(msg);
+  const finish = (msg: string, warning?: string) => {
+    if (warning) toast.warning(warning);
+    else toast.success(msg);
     setScopeAction(null);
     // Cierra primero el diálogo de alcance y después este (evita que la página quede bloqueada).
     setTimeout(() => onOpenChange(false), 0);
@@ -128,7 +132,8 @@ export function EventDialog({
     if (event?.recurrence) return void setScopeAction({ kind: "save", values: v });
     const r = await saveEvent(v, event?.id);
     if (!r.ok) return void toast.error(r.error);
-    toast.success(event ? "Event updated" : "Event created");
+    if (r.warning) toast.warning(r.warning);
+    else toast.success(event ? "Event updated" : "Event created");
     onOpenChange(false);
   });
 
@@ -285,7 +290,8 @@ export function EventDialog({
                 onConfirm={async () => {
                   const r = await deleteEvent(event.id);
                   if (!r.ok) return void toast.error(r.error);
-                  toast.success("Event deleted");
+                  if (r.warning) toast.warning(DELETE_WARNING);
+                  else toast.success("Event deleted");
                   // Cierra primero la confirmación y después este diálogo (evita que la página quede bloqueada).
                   setTimeout(() => onOpenChange(false), 0);
                 }}
@@ -304,11 +310,11 @@ export function EventDialog({
               if (scopeAction.kind === "delete") {
                 const r = await deleteEvent(event.id, scope, event.date);
                 if (!r.ok) return void toast.error(r.error);
-                return finish(scope === "this" ? "Event deleted" : "Events deleted");
+                return finish(scope === "this" ? "Event deleted" : "Events deleted", r.warning && DELETE_WARNING);
               }
               const r = await saveEvent(scopeAction.values, event.id, scope, event.date);
               if (!r.ok) return void toast.error(r.error);
-              finish(scope === "this" ? "Event updated" : "Events updated");
+              finish(scope === "this" ? "Event updated" : "Events updated", r.warning);
             }}
           />
         )}
@@ -331,15 +337,17 @@ export function EventChip({ event, goals, compact = false, wrap = false, recurre
         className={`flex w-full min-w-0 gap-1.5 rounded px-1 py-0.5 text-left text-xs hover:bg-surface ${wrap ? "items-start" : "items-center"}`}
         title={event.title}
       >
-        <span className={`size-1.5 shrink-0 rounded-full ${wrap ? "mt-1.5" : ""}`} style={{ background: CATEGORY_COLORS[event.category] }} aria-hidden />
+        <span className={`size-1.5 shrink-0 rounded-full ${wrap ? "mt-1.5" : ""}`} style={{ background: event.google?.color ?? CATEGORY_COLORS[event.category] }} aria-hidden />
         {/* En la semana, con siete columnas, la hora va encima del título */}
         <span className={`flex min-w-0 gap-x-1.5 ${wrap ? "xl:flex-col" : ""}`}>
           {!compact && !event.all_day && <span className="shrink-0 tabular-nums text-muted">{event.start_time}</span>}
           <span className={wrap ? "min-w-0 break-words" : "truncate"}>{event.title}</span>
         </span>
-        {event.recurrence && <Repeat className={`size-3 shrink-0 text-muted ${wrap ? "mt-0.5" : ""}`} aria-label="Repeats" />}
+        {(event.recurrence || event.google?.repeats) && <Repeat className={`size-3 shrink-0 text-muted ${wrap ? "mt-0.5" : ""}`} aria-label="Repeats" />}
       </button>
-      <EventDialog open={open} onOpenChange={setOpen} event={event} defaultDate={event.date} goals={goals} recurrenceReady={recurrenceReady} />
+      {event.google
+        ? <GoogleEventDialog open={open} onOpenChange={setOpen} event={event} />
+        : <EventDialog open={open} onOpenChange={setOpen} event={event} defaultDate={event.date} goals={goals} recurrenceReady={recurrenceReady} />}
     </>
   );
 }

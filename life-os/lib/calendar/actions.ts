@@ -7,9 +7,11 @@ import { requireUser } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/profile/get";
 import { addDays, daysBetween, isISODate, utcToZoned, zonedToUtc } from "@/lib/dates";
 import { eventSchema, ruleFromInput, type EventInput } from "./schema";
+import { pushEvents, SYNC_WARNING } from "@/lib/google/calendar";
 import { countBefore, lastOccurrence, occurrences, shiftDates, type Recurrence } from "./recurrence";
 
-type Result = { ok: true } | { ok: false; error: string };
+/** `warning`: se guardó en la app, pero Google Calendar no se pudo actualizar. */
+type Result = { ok: true; warning?: string } | { ok: false; error: string };
 const uuid = z.string().uuid();
 /** Alcance al cambiar un evento que se repite, como en Google Calendar. */
 export type Scope = "this" | "following" | "all";
@@ -30,11 +32,13 @@ async function loadMaster(supabase: SupabaseClient, id: string, userId: string) 
   return { master: (data as Master | null) ?? null, error };
 }
 
-function done(): Result {
+/** Copia a Google los eventos cambiados (si está conectado) y refresca las páginas. */
+async function done(supabase: SupabaseClient, timeZone: string, ids: string[]): Promise<Result> {
+  const synced = await pushEvents(supabase, ids, timeZone);
   revalidatePath("/calendar");
   revalidatePath("/overview");
   revalidatePath("/analytics");
-  return { ok: true };
+  return synced ? { ok: true } : { ok: true, warning: SYNC_WARNING };
 }
 
 export async function saveEvent(input: EventInput, id?: string, scope: Scope = "all", occurrence?: string): Promise<Result> {
@@ -71,18 +75,27 @@ export async function saveEvent(input: EventInput, id?: string, scope: Scope = "
     }
     return error ? { ok: false as const, error: "Couldn't save the event." } : null;
   };
-  const insert = (row: Record<string, unknown>) => write((r) => supabase.from("calendar_events").insert({ ...r, user_id: user.id }), row);
-  const update = (eventId: string, row: Record<string, unknown>) =>
-    write((r) => supabase.from("calendar_events").update(r).eq("id", eventId).eq("user_id", user.id), row);
+  /** Eventos que hay que copiar a Google al terminar. */
+  const changed = new Set<string>();
+  const insert = (row: Record<string, unknown>) => {
+    const newId = crypto.randomUUID();
+    changed.add(newId);
+    return write((r) => supabase.from("calendar_events").insert({ ...r, id: newId, user_id: user.id }), row);
+  };
+  const update = (eventId: string, row: Record<string, unknown>) => {
+    changed.add(eventId);
+    return write((r) => supabase.from("calendar_events").update(r).eq("id", eventId).eq("user_id", user.id), row);
+  };
+  const finish = () => done(supabase, timeZone, [...changed]);
 
-  if (!id) return (await insert(rowFor(v.date, repeat))) ?? done();
+  if (!id) return (await insert(rowFor(v.date, repeat))) ?? finish();
 
   const eventId = uuid.parse(id);
   const { master, error: loadError } = await loadMaster(supabase, eventId, user.id);
   // Sin la migración (o si no se repite): edición normal.
   if (loadError || !master?.recurrence) {
     if (loadError && !missingColumn(loadError)) return { ok: false, error: "Couldn't save the event." };
-    return (await update(eventId, rowFor(v.date, repeat))) ?? done();
+    return (await update(eventId, rowFor(v.date, repeat))) ?? finish();
   }
 
   const seriesStart = utcToZoned(master.starts_at, timeZone).date;
@@ -93,7 +106,7 @@ export async function saveEvent(input: EventInput, id?: string, scope: Scope = "
     // Se quita ese día de la serie y se guarda como evento aparte (sin repetición).
     const ex = await update(eventId, { recurrence_exceptions: [...new Set([...exceptions, occ])].sort() });
     if (ex) return ex;
-    return (await insert(rowFor(v.date, null))) ?? done();
+    return (await insert(rowFor(v.date, null))) ?? finish();
   }
 
   if (scope === "following" && countBefore(seriesStart, master.recurrence, occ) > 0) {
@@ -108,25 +121,25 @@ export async function saveEvent(input: EventInput, id?: string, scope: Scope = "
       next = { ...next, rule: { ...next.rule, count: Math.max(1, left) } };
     }
     const shift = daysBetween(occ, v.date);
-    return (await insert(rowFor(v.date, next, shiftDates(exceptions.filter((d) => d >= occ), shift)))) ?? done();
+    return (await insert(rowFor(v.date, next, shiftDates(exceptions.filter((d) => d >= occ), shift)))) ?? finish();
   }
 
   // Todos los eventos: si moviste el día de esta repetición, toda la serie se mueve igual.
   const shift = daysBetween(occ, v.date);
-  if (!repeat) return (await update(eventId, rowFor(v.date, null))) ?? done();
-  return (await update(eventId, rowFor(addDays(seriesStart, shift), repeat, shiftDates(exceptions, shift)))) ?? done();
+  if (!repeat) return (await update(eventId, rowFor(v.date, null))) ?? finish();
+  return (await update(eventId, rowFor(addDays(seriesStart, shift), repeat, shiftDates(exceptions, shift)))) ?? finish();
 }
 
 export async function deleteEvent(id: string, scope: Scope = "all", occurrence?: string): Promise<Result> {
   const { supabase, user } = await requireUser();
   const eventId = uuid.parse(id);
+  const { timeZone } = await getPrefs(supabase, user.id);
   const remove = async () => {
     const { error } = await supabase.from("calendar_events").delete().eq("id", eventId).eq("user_id", user.id);
-    return error ? { ok: false as const, error: "Couldn't delete the event." } : done();
+    return error ? { ok: false as const, error: "Couldn't delete the event." } : done(supabase, timeZone, [eventId]);
   };
   if (scope === "all") return remove();
 
-  const { timeZone } = await getPrefs(supabase, user.id);
   const { master, error } = await loadMaster(supabase, eventId, user.id);
   if (error || !master?.recurrence || !occurrence || !isISODate(occurrence)) return remove();
   const seriesStart = utcToZoned(master.starts_at, timeZone).date;
@@ -143,5 +156,5 @@ export async function deleteEvent(id: string, scope: Scope = "all", occurrence?:
     patch = { recurrence_exceptions: exceptions };
   }
   const { error: e2 } = await supabase.from("calendar_events").update(patch).eq("id", eventId).eq("user_id", user.id);
-  return e2 ? { ok: false, error: "Couldn't delete the event." } : done();
+  return e2 ? { ok: false, error: "Couldn't delete the event." } : done(supabase, timeZone, [eventId]);
 }

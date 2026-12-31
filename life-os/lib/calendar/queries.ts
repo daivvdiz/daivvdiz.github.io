@@ -25,6 +25,8 @@ export interface CalEvent {
   recurrence_until: string | null;
   /** Fecha local en que empieza la serie */
   series_start: string;
+  /** Solo en eventos leídos de Google Calendar: no se editan aquí ni se guardan en Supabase */
+  google?: { calendar: string; calendar_id: string; event_id: string; color: string; repeats: boolean; editable: boolean; link: string | null };
 }
 
 export interface DaySummary {

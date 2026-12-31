@@ -59,7 +59,7 @@ Cada copia guarda `legacy_registro_id`: repetir la importación no duplica nada.
 Si no quieres traer lo pendiente, **Discard now** (junto a *Import now*) lo marca como descartado: el aviso de Overview desaparece y el importador lo salta. Los originales no se borran de Segundo Cerebro.
 
 ### 4. Nubes externas (opcional)
-Google Drive y OneDrive se ven en **Life archive → Documents**. LIFE OS lee la lista en vivo y **no guarda nada de las nubes en Supabase**: ni archivos, ni nombres, ni permisos. El permiso queda cifrado en una cookie de tu navegador, así que se conecta una vez por dispositivo. El acceso es de solo lectura; en Google Drive, además, solo a nombres y carpetas, no al contenido.
+Google Drive y OneDrive se ven en **Life archive → Documents**. LIFE OS lee la lista en vivo y **no guarda nada de las nubes en Supabase**: ni archivos, ni nombres, ni permisos. El permiso queda cifrado en una cookie de tu navegador, así que se conecta una vez por dispositivo. El acceso a los archivos es de solo lectura; en Google Drive, además, solo a nombres y carpetas, no al contenido.
 
 **Quién hace qué:** estos pasos los hace **una sola vez quien administra la app**. Identifican a LIFE OS ante Google y Microsoft; no enlazan ninguna cuenta. Después, cada persona pulsa **Connect**, inicia sesión en su propia cuenta y listo. Las conexiones de una persona no las puede usar otra.
 
@@ -81,6 +81,12 @@ En los pasos, `https://TU-APP` es la dirección de LIFE OS en Vercel. Conecta si
 4. **Certificates & secrets → New client secret**: copia el *Value* como `MICROSOFT_CLIENT_SECRET`. Tiene fecha de vencimiento; cuando venza, crea otro.
 
 Después de agregar las variables, haz **Redeploy** en Vercel.
+
+**Google Calendar y Gmail** se conectan en **Settings → Google** (Calendar también desde su propia página):
+- Calendar muestra los calendarios que tengas marcados en Google Calendar, leídos al abrir la página. Lo que creas, editas o borras en LIFE OS se copia a tu calendario principal de Google. Los eventos anteriores a la conexión se copian cuando los editas.
+- Los eventos que nacieron en Google se editan o borran desde LIFE OS uno por uno. Las series completas, los de varios días y los que tienen otros invitados se cambian en Google.
+- Si cambias o borras en Google la copia de un evento de LIFE OS, el calendario muestra lo que diga Google. El registro en Supabase no cambia, así que Overview y Analytics siguen usando el original.
+- Gmail solo queda conectado, con permiso de lectura. Aún no se lee ningún correo.
 
 **Para abrirla a más personas:** mientras Google no verifique la app, al conectar aparece un aviso de "app no verificada" y hay un tope de **100 personas en total**, que no se puede reiniciar. Para pasar de ahí, Google pide [verificar los permisos](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification): página de inicio y política de privacidad en un dominio propio, un video de uso y, por los permisos de Drive y Gmail, una evaluación de seguridad externa cada 12 meses que paga el dueño de la app. En Microsoft, una cuenta de trabajo o estudio puede necesitar el permiso de su administrador. Además, hoy el registro de usuarios nuevos está cerrado en Supabase.
 
@@ -106,6 +112,7 @@ components/ui           Primitivas de interfaz (botón, tarjeta, diálogo, confi
 components/<módulo>     Componentes por módulo
 lib/<módulo>            Consultas, Server Actions y esquemas Zod
 lib/cloud               Conexión con Google y Microsoft (sin guardar nada en Supabase)
+lib/google              Google Calendar (lectura, copia de eventos) y Gmail
 lib/supabase            Clientes de Supabase (servidor, middleware)
 middleware.ts           Redirige a /login si no hay sesión
 ```
@@ -129,6 +136,8 @@ middleware.ts           Redirige a /login si no hay sesión
 - [x] Interfaz traducida al inglés (solo textos fijos)
 - [x] Eventos que se repiten en el calendario (solo este, este y los siguientes, o todos)
 - [x] Archivo de vida por carpetas: Local Documents, Google Drive y OneDrive en Documents; Life Memories y TeraBox en Gallery
+- [x] Google Calendar en ambos sentidos y conexión de Gmail
+- [ ] Funciones con correos de Gmail
 - [ ] TeraBox: falta que TeraBox apruebe el acceso
 - [ ] Fase 8: pulido, accesibilidad, seguridad, CSV, pruebas, eliminación de cuenta
 
