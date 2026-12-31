@@ -33,8 +33,9 @@ const PROVIDERS: Record<CloudProvider, ProviderConfig> = {
     tokenUrl: "https://oauth2.googleapis.com/token",
     env: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
     baseScopes: [],
-    // prompt=consent: Google solo entrega refresh token cuando se muestra el consentimiento.
-    authParams: { access_type: "offline", include_granted_scopes: "true", prompt: "consent" },
+    // consent: Google solo entrega refresh token cuando se muestra el consentimiento.
+    // select_account: cada persona elige qué cuenta enlazar.
+    authParams: { access_type: "offline", include_granted_scopes: "true", prompt: "consent select_account" },
     services: {
       // Solo nombres, carpetas y enlaces: LIFE OS no puede leer el contenido de los archivos.
       drive: [`${G}drive.metadata.readonly`],
@@ -44,9 +45,9 @@ const PROVIDERS: Record<CloudProvider, ProviderConfig> = {
     write: { calendar: `${G}calendar.events` },
   },
   microsoft: {
-    // "consumers": cuentas personales (Outlook, Hotmail, Live).
-    authUrl: "https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize",
-    tokenUrl: "https://login.microsoftonline.com/consumers/oauth2/v2.0/token",
+    // "common": cuentas personales (Outlook, Hotmail, Live) y de trabajo o estudio.
+    authUrl: "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+    tokenUrl: "https://login.microsoftonline.com/common/oauth2/v2.0/token",
     env: ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"],
     baseScopes: ["offline_access"],
     authParams: { response_mode: "query", prompt: "select_account" },
