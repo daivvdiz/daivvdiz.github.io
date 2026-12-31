@@ -52,11 +52,37 @@ Entra con el mismo correo y contraseña de Segundo Cerebro → **Ajustes → Imp
 | `fitness` / `gimnasio` (kg) | Entrenamiento de fuerza del día + ejercicio con peso, series y reps |
 | `fitness` (tiempo) | Entrenamiento con duración |
 | Otras categorías | "Sin clasificar", para decidir después |
-| Bucket `documentos` | Se queda donde está; se ve y se usa en Archivo de vida → Documentos |
+| Bucket `documentos` | Se queda donde está; se ve y se usa en Life archive → Documents → Local Documents |
 
 Cada copia guarda `legacy_registro_id`: repetir la importación no duplica nada. Lo que registres después con el **Atajo de iOS** se copia solo (trigger en `registros`); si la copia falla, el registro original se guarda igual.
 
 Si no quieres traer lo pendiente, **Discard now** (junto a *Import now*) lo marca como descartado: el aviso de Overview desaparece y el importador lo salta. Los originales no se borran de Segundo Cerebro.
+
+### 4. Nubes externas (opcional)
+Google Drive y OneDrive se ven en **Life archive → Documents**. LIFE OS lee la lista en vivo y **no guarda nada de las nubes en Supabase**: ni archivos, ni nombres, ni permisos. El permiso queda cifrado en una cookie de tu navegador, así que se conecta una vez por dispositivo. El acceso es de solo lectura; en Google Drive, además, solo a nombres y carpetas, no al contenido.
+
+En los pasos, `https://TU-APP` es la dirección de LIFE OS en Vercel. Conecta siempre desde esa dirección: Google y Microsoft rechazan las demás.
+
+**Clave de cifrado:** en Vercel → **Settings → Environment Variables**, crea `CLOUD_COOKIE_SECRET` con un texto aleatorio de 32 caracteres o más (por ejemplo, de tu gestor de contraseñas). Si la cambias, hay que volver a conectar.
+
+**Google** (la misma conexión sirve para Drive, Calendar y Gmail):
+1. En [console.cloud.google.com](https://console.cloud.google.com), con **la misma cuenta de Google que vas a enlazar**, crea un proyecto nuevo.
+2. **APIs & Services → Library**: activa **Google Drive API**.
+3. **Google Auth Platform → Get started**: en *Audience* elige **Personal**. Así no caduca cada 7 días ni necesita verificación, pero solo sirve para esa cuenta y [no se puede cambiar después](https://support.google.com/cloud/answer/15549945).
+4. **Clients → Create client → Web application**. En *Authorized redirect URIs* agrega `https://TU-APP/api/cloud/google/callback`.
+5. Copia los valores a Vercel como `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
+
+**OneDrive** (cuenta personal):
+1. En [entra.microsoft.com](https://entra.microsoft.com) → **App registrations → New registration**. Microsoft exige tener un directorio; si no tienes uno, se crea al abrir una cuenta de Azure, que puede pedir tarjeta.
+2. En *Supported account types* elige **Personal accounts only**. En *Redirect URI* elige **Web** y escribe `https://TU-APP/api/cloud/microsoft/callback`.
+3. Copia *Application (client) ID* a Vercel como `MICROSOFT_CLIENT_ID`.
+4. **Certificates & secrets → New client secret**: copia el *Value* como `MICROSOFT_CLIENT_SECRET`. Tiene fecha de vencimiento; cuando venza, crea otro.
+
+Después de agregar las variables, haz **Redeploy** en Vercel.
+
+**Desconectar** quita el permiso de ese navegador. Para retirarlo del todo: [cuenta de Google](https://myaccount.google.com/permissions) o [cuenta de Microsoft](https://account.live.com/consent/Manage).
+
+**TeraBox** todavía no se puede conectar: su Open Platform entrega las claves solo después de aprobar una solicitud.
 
 ## Desarrollo local
 ```bash
@@ -75,6 +101,7 @@ app/api/export          Exportación JSON de todos tus datos
 components/ui           Primitivas de interfaz (botón, tarjeta, diálogo, confirmación…)
 components/<módulo>     Componentes por módulo
 lib/<módulo>            Consultas, Server Actions y esquemas Zod
+lib/cloud               Conexión con Google y Microsoft (sin guardar nada en Supabase)
 lib/supabase            Clientes de Supabase (servidor, middleware)
 middleware.ts           Redirige a /login si no hay sesión
 ```
@@ -97,6 +124,8 @@ middleware.ts           Redirige a /login si no hay sesión
 - [x] Fase 7: analítica de vida (bienestar, físico, hábitos, metas, finanzas, carrera y actividad por periodo; comparaciones entre periodos y correlaciones exploratorias)
 - [x] Interfaz traducida al inglés (solo textos fijos)
 - [x] Eventos que se repiten en el calendario (solo este, este y los siguientes, o todos)
+- [x] Archivo de vida por carpetas: Local Documents, Google Drive y OneDrive en Documents; Life Memories y TeraBox en Gallery
+- [ ] TeraBox: falta que TeraBox apruebe el acceso
 - [ ] Fase 8: pulido, accesibilidad, seguridad, CSV, pruebas, eliminación de cuenta
 
 Los módulos de fases futuras muestran una página que lo indica, sin controles falsos.
