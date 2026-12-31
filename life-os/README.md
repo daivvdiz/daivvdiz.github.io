@@ -59,7 +59,7 @@ Cada copia guarda `legacy_registro_id`: repetir la importación no duplica nada.
 Si no quieres traer lo pendiente, **Discard now** (junto a *Import now*) lo marca como descartado: el aviso de Overview desaparece y el importador lo salta. Los originales no se borran de Segundo Cerebro.
 
 ### 4. Nubes externas (opcional)
-Google Drive y OneDrive se ven en **Life archive → Documents**. LIFE OS lee la lista en vivo y **no guarda nada de las nubes en Supabase**: ni archivos, ni nombres, ni permisos. El permiso queda cifrado en una cookie de tu navegador, así que se conecta una vez por dispositivo. El acceso es de solo lectura; en Google Drive, además, solo a nombres y carpetas, no al contenido.
+Google Drive y OneDrive se ven en **Life archive → Documents**. LIFE OS lee la lista en vivo y **no guarda nada de las nubes en Supabase**: ni archivos, ni nombres, ni permisos. El permiso queda cifrado en una cookie de tu navegador, así que se conecta una vez por dispositivo. El acceso a los archivos es de solo lectura; en Google Drive, además, solo a nombres y carpetas, no al contenido.
 
 En los pasos, `https://TU-APP` es la dirección de LIFE OS en Vercel. Conecta siempre desde esa dirección: Google y Microsoft rechazan las demás.
 
@@ -67,7 +67,7 @@ En los pasos, `https://TU-APP` es la dirección de LIFE OS en Vercel. Conecta si
 
 **Google** (la misma conexión sirve para Drive, Calendar y Gmail):
 1. En [console.cloud.google.com](https://console.cloud.google.com), con **la misma cuenta de Google que vas a enlazar**, crea un proyecto nuevo.
-2. **APIs & Services → Library**: activa **Google Drive API**.
+2. **APIs & Services → Library**: activa **Google Drive API**, **Google Calendar API** y **Gmail API**.
 3. **Google Auth Platform → Get started**: en *Audience* elige **Personal**. Así no caduca cada 7 días ni necesita verificación, pero solo sirve para esa cuenta y [no se puede cambiar después](https://support.google.com/cloud/answer/15549945).
 4. **Clients → Create client → Web application**. En *Authorized redirect URIs* agrega `https://TU-APP/api/cloud/google/callback`.
 5. Copia los valores a Vercel como `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET`.
@@ -79,6 +79,12 @@ En los pasos, `https://TU-APP` es la dirección de LIFE OS en Vercel. Conecta si
 4. **Certificates & secrets → New client secret**: copia el *Value* como `MICROSOFT_CLIENT_SECRET`. Tiene fecha de vencimiento; cuando venza, crea otro.
 
 Después de agregar las variables, haz **Redeploy** en Vercel.
+
+**Google Calendar y Gmail** se conectan en **Settings → Google** (Calendar también desde su propia página):
+- Calendar muestra los calendarios que tengas marcados en Google Calendar, leídos al abrir la página. Lo que creas, editas o borras en LIFE OS se copia a tu calendario principal de Google. Los eventos anteriores a la conexión se copian cuando los editas.
+- Los eventos que nacieron en Google se editan o borran desde LIFE OS uno por uno. Las series completas, los de varios días y los que tienen otros invitados se cambian en Google.
+- Si cambias o borras en Google la copia de un evento de LIFE OS, el calendario muestra lo que diga Google. El registro en Supabase no cambia, así que Overview y Analytics siguen usando el original.
+- Gmail solo queda conectado, con permiso de lectura. Aún no se lee ningún correo.
 
 **Desconectar** quita el permiso de ese navegador. Para retirarlo del todo: [cuenta de Google](https://myaccount.google.com/permissions) o [cuenta de Microsoft](https://account.live.com/consent/Manage).
 
@@ -102,6 +108,7 @@ components/ui           Primitivas de interfaz (botón, tarjeta, diálogo, confi
 components/<módulo>     Componentes por módulo
 lib/<módulo>            Consultas, Server Actions y esquemas Zod
 lib/cloud               Conexión con Google y Microsoft (sin guardar nada en Supabase)
+lib/google              Google Calendar (lectura, copia de eventos) y Gmail
 lib/supabase            Clientes de Supabase (servidor, middleware)
 middleware.ts           Redirige a /login si no hay sesión
 ```
@@ -125,6 +132,8 @@ middleware.ts           Redirige a /login si no hay sesión
 - [x] Interfaz traducida al inglés (solo textos fijos)
 - [x] Eventos que se repiten en el calendario (solo este, este y los siguientes, o todos)
 - [x] Archivo de vida por carpetas: Local Documents, Google Drive y OneDrive en Documents; Life Memories y TeraBox en Gallery
+- [x] Google Calendar en ambos sentidos y conexión de Gmail
+- [ ] Funciones con correos de Gmail
 - [ ] TeraBox: falta que TeraBox apruebe el acceso
 - [ ] Fase 8: pulido, accesibilidad, seguridad, CSV, pruebas, eliminación de cuenta
 
