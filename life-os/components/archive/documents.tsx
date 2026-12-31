@@ -103,7 +103,7 @@ export function Documents({ userId }: { userId: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center gap-0.5 text-sm">
-          <button type="button" className="rounded px-1.5 py-0.5 hover:bg-surface" onClick={() => setPath("")} aria-current={!path ? "page" : undefined}>Documents</button>
+          <button type="button" className="rounded px-1.5 py-0.5 hover:bg-surface" onClick={() => setPath("")} aria-current={!path ? "page" : undefined}>Local Documents</button>
           {parts.map((p, i) => (
             <span key={i} className="inline-flex min-w-0 items-center gap-0.5">
               <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden />

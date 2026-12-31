@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ArchiveView, type ArchiveTab } from "@/components/archive/archive-view";
 import { LifeRadar } from "@/components/overview/life-radar";
 import { Documents } from "@/components/archive/documents";
+import { BackTo, CloudFolderView, DOCUMENT_FOLDERS, DocumentFolders, GALLERY_FOLDERS, GalleryFolders, TeraBoxView } from "@/components/archive/sources";
 import { getUser } from "@/lib/supabase/server";
 import { getPrefs } from "@/lib/profile/get";
 import { getArchiveData } from "@/lib/archive/queries";
@@ -26,9 +27,11 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-export default async function ArchivePage({ searchParams }: { searchParams: Promise<{ tab?: string; category?: string }> }) {
+export default async function ArchivePage({ searchParams }: { searchParams: Promise<{ tab?: string; category?: string; folder?: string; cloud?: string }> }) {
   const sp = await searchParams;
   const tab: Tab = TABS.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "timeline";
+  const docFolder = tab === "documents" ? DOCUMENT_FOLDERS.find((f) => f === sp.folder) : undefined;
+  const galleryFolder = tab === "gallery" ? GALLERY_FOLDERS.find((f) => f === sp.folder) : undefined;
   const { supabase, user } = await getUser();
   const prefs = await getPrefs(supabase, user!.id);
   const today = todayISO(prefs.timeZone);
@@ -37,6 +40,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
   const md = today.slice(5);
   const onThisDay = d.memories.filter((m) => m.occurred_on.slice(5) === md && m.occurred_on < today).length
     + d.dailyMemories.filter((x) => x.date.slice(5) === md && x.date < today).length;
+  const photos = d.memories.reduce((a, m) => a + m.files.filter((f) => f.mime?.startsWith("image/") && f.url).length, 0);
 
   return (
     <>
@@ -51,7 +55,18 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
       )}
 
       {tab === "documents" ? (
-        <Card><CardContent className="pt-5"><Documents userId={user!.id} /></CardContent></Card>
+        <Card>
+          <CardContent className="pt-5">
+            {docFolder && <BackTo href={href("documents")} label="Documents" />}
+            {!docFolder ? <DocumentFolders /> : docFolder === "local" ? <Documents userId={user!.id} /> : <CloudFolderView key={docFolder} folder={docFolder} result={sp.cloud} />}
+          </CardContent>
+        </Card>
+      ) : tab === "gallery" && galleryFolder !== "memories" ? (
+        <Card>
+          <CardContent className="pt-5">
+            {galleryFolder ? <><BackTo href={href("gallery")} label="Gallery" /><TeraBoxView /></> : <GalleryFolders photos={photos} />}
+          </CardContent>
+        </Card>
       ) : tab === "radar" ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <LifeRadar assessments={d.assessments} today={today} />
@@ -86,6 +101,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: Prom
       ) : (
         <Card>
           <CardContent className="pt-5">
+            {tab === "gallery" && <BackTo href={href("gallery")} label="Gallery" />}
             <ArchiveView key={`${tab}-${sp.category ?? ""}`} tab={tab as ArchiveTab} memories={d.memories} dailyMemories={d.dailyMemories}
               options={d.options} today={today} userId={user!.id} initialCategory={sp.category} />
           </CardContent>
